@@ -6,6 +6,19 @@ import java.security.MessageDigest
 
 /** Upgrade only recognized, unmodified stock templates; custom shaders remain user-owned. */
 internal object ShaderTemplateStore {
+    // Previously shipped Glyph legacy templates (d0e7ceb0/e05fdd0a/3909c168).
+    internal val previousLegacyHashes = mapOf(
+        "text.vsh" to setOf(
+            "640aae0ee5abf8c95da008131d3e0e3b720421cd5cd7d86a02739082640a4eef",
+            "4e3a57fae3aa8947132e20dfb9ecf556fc9848faf97b3666af237feeae246c92",
+            "613837b5513c1688cf8541fb490e9f174ab84c135b74a905158af3ea037bfc3c"
+        ),
+        "text.fsh" to setOf(
+            "89f68e7337d617aeb71a8a2ff6486fb5deb2dfe4f359f16bbb147767768c6b4d",
+            "0341f30fe651ca08afdc8393c158d05cfbcea606fe161f320f5e1582fc30af48"
+        )
+    )
+
     // Stock 26.3 vertex templates from e05fdd0a and 3909c168, normalized to LF.
     internal val previous263VertexHashes = setOf(
         "995d6480e754f71b7286523f52a88d9e51715285a0e150f90acd2c870f7066bc",

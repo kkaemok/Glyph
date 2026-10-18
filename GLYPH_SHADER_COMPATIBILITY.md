@@ -34,7 +34,8 @@ The normal text pipeline, font keys and external bossbar handling are unchanged.
 Shader API tag extensions conservatively retain the complete uniform/effect
 environment. This preserves extensions that read Globals or change a property
 at runtime. There is no Essential-name check, client-mod dependency, or disabling
-of configured HUD effects. Legacy 26.1/26.2 templates retain their existing behavior.
+of configured HUD effects. The user confirmed that this restored Essential's
+buttons on Vulkan with the reported pack.
 
 Existing pristine 26.3 vertex templates are upgraded using the normalized SHA-256
 fingerprints of the two previously shipped stock revisions. Both LF and CRLF
@@ -61,7 +62,7 @@ checks; the old stock template negative control failed all 28 vertex assertions
 as expected. Both distribution archives passed integrity/metadata checks, and
 the upstream-compiled BetterHud API consumer and command-tree checks passed.
 
-Paper JAR SHA-256:
+Historical 2026-10-11 Paper JAR SHA-256:
 `FE7FC6E581CB3F16399A9F05012FD7F2EAF181BCFB0D931052AE10ABFDB6560D`.
 
 This removes Glyph's unnecessary uniform dependency for the reported pack. It
@@ -90,3 +91,54 @@ Use `true` for the profiles that require Globals. ValidateShaders.java must firs
 be compiled against the LWJGL and ShaderC libraries. The check forces GLSL 450
 for offline SPIR-V generation; it does not emulate the client's GL driver or
 Essential's actual draw pass.
+
+## 26.2 colored rectangles with a 26.1–26.3 merged pack (2026-10-18)
+
+The inspected cached CraftEngine ZIP already declared `min_format: [84, 0]`
+and `max_format: [97, 1]`. Its three Glyph overlays had the correct independent
+ranges. A 26.2 client therefore selected the intended overlay. Widening the pack's
+accepted range cannot repair a shader's interface with the client pipeline.
+
+The legacy vertex template forced Position/Color/UV0/UV2 to slots 0/1/2/3.
+That fits 26.1's text format but contradicts 26.2's formats:
+
+| Pipeline | Client's ordered vertex attributes |
+| --- | --- |
+| 26.1 text | Position, Color, UV0, UV2 |
+| 26.2 GUI / grayscale / see-through text | Position, UV0, Color |
+| 26.2 world text | Position, UV0, UV2, Color |
+
+Explicit GLSL locations override the client's `glBindAttribLocation` calls. The
+shader could consequently consume texture coordinates or lightmap coordinates
+as colors, and color data as texture coordinates. This explains why corruption
+extended into ordinary chat, nametags and other text rather than only HUD glyphs.
+
+The fix removes fixed legacy stage-interface locations, restoring binding by
+name for 26.1/26.2. It leaves the explicit 26.3 interface and its Vulkan uniform
+specialization intact. Both legacy shader stages use the same existing stock-only
+upgrade mechanism; customized templates are preserved. CraftEngine registration,
+pack bounds, overlay ranges and font/resource files are unchanged.
+
+`tools/shaders/ValidateTextBindings.java` creates a hidden OpenGL 3.3 context and
+links expanded Glyph shaders using vertex formats read from the matching official
+Minecraft client. The old 26.2 shader reproduced 18 wrong bindings out of 26 checks.
+The corrected shader passes all 26 checks on 26.2 and all 20 checks on 26.1. This
+native linking check covers a gap in the previous ShaderC smoke test: automatically
+mapped SPIR-V locations do not validate Minecraft's actual OpenGL bindings.
+
+Portable regressions cover GUI/world/26.1 bindings, retention of the 26.3 interface,
+stock legacy shader migration with LF/CRLF, preservation of customized templates,
+and exclusive overlay selection for every supported client format. The 26.2 live
+client screenshots must be retested after distributing the rebuilt pack.
+
+The 2026-10-18 full `test build` passed: 100 tests, zero failures/errors. Both
+distribution archives passed integrity/metadata checks. Runtime probes confirmed
+stock migration and emitted shader interfaces in the shaded core, followed by all
+46 native binding checks. Paper and Velocity package identical corrected shader
+resources and core migration classes; the normalized 26.3 shader sources remain
+unchanged. The 26.1/26.2 ShaderC checks also passed all 64 compilations.
+The unchanged upstream-compiled BetterHud API consumer, binary descriptor checks
+and distributed command-tree checks passed.
+
+2026-10-18 Paper JAR SHA-256:
+`6D3F78B6CDC2377CC157C244B7FFF3C878B3939152F78E45DC195EEDE0EA8353`.

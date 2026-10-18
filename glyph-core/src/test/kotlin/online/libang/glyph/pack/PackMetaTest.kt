@@ -4,6 +4,17 @@ import com.google.gson.JsonParser
 import kotlin.test.*
 
 class PackMetaTest {
+    @Test fun `each supported client selects only its own shader overlay across a broad pack range`() {
+        val meta = PackMeta.from(PackMeta.default.toByteArray())
+        for ((format, expected) in listOf(
+            PackMeta.VersionFormat(84) to "glyph_26_1",
+            PackMeta.VersionFormat(88) to "glyph_26_2",
+            PackMeta.VersionFormat(97, 1) to "glyph_26_3"
+        )) {
+            assertEquals(listOf(expected), meta.overlays!!.entries.filter { it.appliesTo(format) }.map { it.directory })
+        }
+    }
+
     @Test fun `explicit upper bounds survive mergers and activate 26_3 minor one`() {
         val meta = PackMeta.default
         val json = JsonParser.parseString(meta.toByteArray().toString(Charsets.UTF_8)).asJsonObject

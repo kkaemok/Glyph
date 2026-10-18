@@ -44,4 +44,29 @@ class ShaderTemplateStoreTest {
         assertEquals(bundled.lines(), read(path))
         assertEquals(modified, Files.getLastModifiedTime(path))
     }
+
+    @Test fun `stock legacy vertex and fragment shaders upgrade with either line ending`() {
+        for (name in listOf("text.vsh", "text.fsh")) {
+            val old = resource("fixtures/shader/legacy/$name").replace("\r\n", "\n")
+            val current = resource(name)
+            for (source in listOf(old, old.replace("\n", "\r\n"))) {
+                val path = directory.resolve(name)
+                Files.writeString(path, source)
+                assertEquals(current.lines(), ShaderTemplateStore.read(path, current,
+                    ShaderTemplateStore.previousLegacyHashes.getValue(name)))
+                assertEquals(current, Files.readString(path))
+            }
+        }
+    }
+
+    @Test fun `custom legacy shaders are preserved byte for byte`() {
+        for (name in listOf("text.vsh", "text.fsh")) {
+            val custom = resource("fixtures/shader/legacy/$name") + "\n// user changes\n"
+            val path = directory.resolve(name)
+            Files.writeString(path, custom)
+            assertEquals(custom.lines(), ShaderTemplateStore.read(path, resource(name),
+                ShaderTemplateStore.previousLegacyHashes.getValue(name)))
+            assertEquals(custom, Files.readString(path))
+        }
+    }
 }
