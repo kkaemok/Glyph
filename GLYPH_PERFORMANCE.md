@@ -253,12 +253,36 @@ no extension is registered.
 The legacy vertex shaders always import `globals.glsl`, so their contract is "Globals declared". Mesa's software
 renderer is not a hardware driver; this confirms linking and attribute binding, not rendering.
 
+## Glyph 2.0 regression run (2026-12-08)
+
+Branch `claude/modest-franklin-1sno79`, Linux container, JDK 25 (Gradle toolchain).
+
+| Check | Result |
+| --- | --- |
+| `./gradlew clean build` (all modules) | Passed: 164 tests, 0 failures, 1 skipped (opt-in codec benchmark). Core 157, transport 5, Paper 1, Velocity 1 |
+| Shader composition, registration, conflicts, uniform selection | `glyph-core` shader/compose suites, including Glyph 1.x token equivalence for stock, TunaCan (c6118de) and DongwonMinimap (da4e1f5) snippets on every client |
+| Pack merging and contributions | `PackMetaTest`, `PackContributionTest`, `ExternalPackInspectionTest`, `PackCompilerTest` |
+| BetterHud binary API (`tools/api/verify_compatibility.py`) | Paper 82 types / 522 descriptors and Velocity 68 / 459 preserved; upstream-compiled consumer and command tree OK |
+| NMS member references (`tools/nms`) | All 14 resolve on 26.1.2 and 26.3 |
+| Offline shaders | See the 2.0 rerun above (ShaderC 26.1–26.3, native GL bindings 26.1/26.2) and the 72/72 composed-variant reflection in GLYPH_SHADER_COMPATIBILITY.md |
+| Bossbar codec | Equal to the JSON baseline on both dev bundles (`BossBarCodecEquivalenceTest`) |
+
 ## Validation still required
 
 No live Paper/Leaf server with clients, Velocity network, CraftEngine,
 CustomNameplates or TAB was available in this task. The matrix above remains
 unexecuted. Production packet/allocation measurements at 1/20/100+ players,
-conversion benchmarks, reconnect/disable restoration and server switches must be
-performed before advertising production support/performance. CraftEngine's cache
-event exposes declared/external resource roots; resources generated later by its
-own pipeline need final-pack verification as well.
+reconnect/disable restoration and server switches must be performed before
+advertising production support/performance.
+
+Not verifiable in the 2.0 container and still required before a release:
+
+* An unmodified 26.3 client (OpenGL and Vulkan, hardware GPU) rendering the HUD, with and without TunaCan and
+  DongwonMinimap, and with Essential's GUI passes (the Globals contract is verified offline only).
+* 26.1/26.2 clients through the retained overlays (offline linking passed; no live rendering).
+* A Leaf 26.3 server: startup on the merged NMS module, command registration, bossbar interception, and a spark
+  profile of the codec change under load. 26.1/26.2 servers start with a warning and are untested.
+* CraftEngine regenerating its pack with `inspect-external-pack` (the inspection was tested on synthetic ZIP and folder
+  packs only) and CustomNameplates alongside it.
+* A plugin registering a pack contribution in a running server (the API is tested in isolation and through the
+  minimap fixture).
