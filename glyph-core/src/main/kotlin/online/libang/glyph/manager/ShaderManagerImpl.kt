@@ -187,7 +187,8 @@ object ShaderManagerImpl : GlyphManager, ShaderManager {
         constants["LAYOUT_COUNT"] = hudShaders.size.toString()
         lastPlans.clear()
         lastComposed.clear()
-        includeSource = PackIncludeSource(ConfigManagerImpl.mergeOtherFolders.map { File(DATA_FOLDER.parentFile, it) })
+        // Merged folders, plugin contributions and Glyph's own includes queued by earlier managers.
+        includeSource = PackGenerator.includeSource()
         val ordered = shaders.ordered() // one snapshot, so every overlay sees the same registrations
         for (overlay in PackOverlay.entries) {
             loadShaders(overlay, ordered).forEach { (key, byte) ->
@@ -200,6 +201,7 @@ object ShaderManagerImpl : GlyphManager, ShaderManager {
         compiledLayout = arrayListOf()
         hudShaders.clear()
         includeSource = ShaderIncludeSource.NONE
+        shaders.stage(lastPlans.values, ordered)
         reportBuild()
     }
 

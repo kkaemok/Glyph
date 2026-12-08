@@ -30,6 +30,23 @@ class PackIncludeSource(roots: List<File>) : ShaderIncludeSource {
     override fun read(id: String): List<List<String>>? = index[id]
 
     companion object {
+        /** Includes among in-memory pack files (path to bytes), such as plugin contributions or Glyph's own files. */
+        fun ofFiles(files: Iterable<Pair<String, () -> ByteArray>>): ShaderIncludeSource {
+            val index = HashMap<String, MutableList<List<String>>>()
+            for ((path, bytes) in files) {
+                if (!path.endsWith(".glsl")) continue
+                val id = includeId(path) ?: continue
+                index.getOrPut(id) { ArrayList() } += bytes().toString(Charsets.UTF_8).lines()
+            }
+            return ShaderIncludeSource { index[it] }
+        }
+
+        /** Every candidate any of [sources] has for an include, or null when none has it. */
+        fun combine(vararg sources: ShaderIncludeSource) = ShaderIncludeSource { id ->
+            val found = sources.mapNotNull { it.read(id) }
+            if (found.isEmpty()) null else found.flatten()
+        }
+
         private val includePath = Regex("""^(?:[^/]+/)?assets/([^/]+)/shaders/include/(.+\.glsl)$""")
 
         /** `assets/ns/shaders/include/p.glsl` or `<overlay>/assets/...` to `ns:p.glsl`. */

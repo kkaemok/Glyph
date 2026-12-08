@@ -2,6 +2,8 @@ package online.libang.glyph.shader.compose
 
 import net.kyori.adventure.key.Key
 import online.libang.glyph.api.shader.GlyphShaders
+import online.libang.glyph.api.shader.ShaderBuildResult
+import online.libang.glyph.api.shader.ShaderClient
 import online.libang.glyph.api.shader.ShaderExtension
 import online.libang.glyph.api.shader.ShaderExtensionHandle
 import java.util.*
@@ -22,6 +24,42 @@ data class OrderedExtensions(val extensions: List<ShaderExtension>, val diagnost
  */
 class ShaderExtensionRegistry : GlyphShaders {
     private val entries = LinkedHashMap<Key, ShaderExtension>()
+    /** Results of the build in progress, keyed by registration; published only once the pack build completed. */
+    private val staged = IdentityHashMap<ShaderExtension, ShaderBuildResult>()
+    private val published = IdentityHashMap<ShaderExtension, ShaderBuildResult>()
+
+    /** Records what the composition in progress did with each extension, from every client generation's plan. */
+    fun stage(plans: Collection<ShaderPlan>, ordered: OrderedExtensions) {
+        val results = IdentityHashMap<ShaderExtension, ShaderBuildResult>()
+        val all = ordered.extensions + synchronized(entries) { entries.values.filter { it !in ordered.extensions } }
+        for (extension in all) {
+            val included = EnumSet.noneOf(ShaderClient::class.java)
+            val excluded = EnumSet.noneOf(ShaderClient::class.java)
+            val messages = LinkedHashSet<String>()
+            ordered.diagnostics.filter { it.extension == extension.key() }.forEach { messages += it.message }
+            for (plan in plans) {
+                val client = plan.profile.client
+                if (client !in extension.clients()) continue
+                val inPlan = plan.extensions.any { it.extension === extension }
+                if (inPlan) included += client else excluded += client
+                // Composition-wide diagnostics (null key) explain an exclusion, such as templates without anchors.
+                plan.diagnostics.filter { it.extension == extension.key() || (!inPlan && it.extension == null) }
+                    .sortedByDescending { it.level }.forEach { messages += it.message }
+            }
+            results[extension] = ShaderBuildResult(included, excluded, messages.toList())
+        }
+        synchronized(entries) { staged.clear(); staged.putAll(results) }
+    }
+
+    /** The pack build completed: staged results become visible through [ShaderExtensionHandle.lastBuild]. */
+    fun publish() = synchronized(entries) {
+        published.keys.retainAll(entries.values.toSet())
+        published.putAll(staged.filterKeys { entries[it.key()] === it })
+        staged.clear()
+    }
+
+    /** The pack build failed: the previous results stay visible. */
+    fun discard() = synchronized(entries) { staged.clear() }
 
     override fun register(extension: ShaderExtension): ShaderExtensionHandle {
         synchronized(entries) {
@@ -45,8 +83,12 @@ class ShaderExtensionRegistry : GlyphShaders {
     private inner class Handle(private val extension: ShaderExtension) : ShaderExtensionHandle {
         override fun key(): Key = extension.key()
         override fun active(): Boolean = synchronized(entries) { entries[extension.key()] === extension }
+        override fun lastBuild(): Optional<ShaderBuildResult> = synchronized(entries) { Optional.ofNullable(published[extension]) }
         override fun close() {
-            synchronized(entries) { if (entries[extension.key()] === extension) entries.remove(extension.key()) }
+            synchronized(entries) {
+                if (entries[extension.key()] === extension) entries.remove(extension.key())
+                published.remove(extension)
+            }
         }
     }
 

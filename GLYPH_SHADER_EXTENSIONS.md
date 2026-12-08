@@ -39,7 +39,12 @@ handle.close()
   transform without a claim, an include outside the extension's namespace, or an inline include of
   `globals.glsl`.
 - Includes are resolved by the client from `assets/<namespace>/shaders/include/`. Ship them in your own
-  namespace, through Glyph's `merge-other-folders` or your own pack. Inline lines are inserted verbatim.
+  namespace, preferably through a pack contribution (GLYPH_PACK_CONTRIBUTIONS.md), or through
+  `merge-other-folders` or your own pack. Inline lines are inserted verbatim.
+- Glyph validates an included declaration stage when it can read the include: from a pack contribution, a
+  `merge-other-folders` entry or Glyph's own files. Contributions are collected once per build, before
+  composition, so their includes are checked exactly as shipped. An include Glyph cannot read (your own pack)
+  skips the symbol checks with an info message.
 
 ## Stages
 
@@ -119,6 +124,16 @@ world variants untouched, and the reverse is also true.
 - 26.1 and 26.2 do not accept named `#line`. For those, map a reported line with
   `/glyph shader explain 26.2 fragment 118`.
 - `/glyph shader status` lists the extensions and the last build's diagnostics.
+- `ShaderExtensionHandle.lastBuild()` tells the registering plugin what the last **completed** pack build (composed,
+  compiled and written) did with its extension: the clients that received it, the targeted clients that did not, and
+  Glyph's messages about it. A failed build publishes nothing, so the previous result stays; the result is empty until
+  a build completes after registration. Read it from `Glyph.addReloadEndTask`:
+
+  ```java
+  glyph.addReloadEndTask(state -> handle.lastBuild().ifPresent(result -> {
+      if (!result.fullyIncluded()) getLogger().warning("Outline shaders missing for " + result.excluded() + ": " + result.messages());
+  }));
+  ```
 - `tools/shaders/ReflectVariants.java` compiles a composed shader with the 26.3 client's exact ShaderC
   options and shows which uniform blocks each variant declares.
 
@@ -134,7 +149,8 @@ world variants untouched, and the reverse is also true.
   exactly as before.
 - On 26.3 (shader.yml `legacy-extension-environment: auto`), FULL is kept only when a snippet references a
   Globals member or `uiScreen` and Glyph cannot see it declare or include `Globals`. That check covers the
-  snippet and its includes, read from `merge-other-folders`. An include Glyph cannot see keeps FULL.
+  snippet and its includes, read from `merge-other-folders`, pack contributions and Glyph's own files. An
+  include Glyph cannot see keeps FULL.
   - TunaCan (declares its own block) and DongwonMinimap (includes it outside GUI variants) no longer pull
     Globals into the GUI vertex shader.
   - `full` restores the 1.x behaviour.

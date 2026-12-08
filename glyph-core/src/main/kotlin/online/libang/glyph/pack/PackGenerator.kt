@@ -3,6 +3,8 @@ package online.libang.glyph.pack
 import kr.toxicity.hud.api.plugin.ReloadInfo
 import online.libang.glyph.api.pack.PackPolicy
 import online.libang.glyph.manager.ConfigManagerImpl
+import online.libang.glyph.shader.compose.PackIncludeSource
+import online.libang.glyph.shader.compose.ShaderIncludeSource
 import online.libang.glyph.util.*
 import online.libang.glyph.util.forEach
 import java.io.File
@@ -26,6 +28,52 @@ object PackGenerator {
     var lastGlyphShaders: Map<String, ByteArray> = emptyMap()
         private set
 
+    /** Contributions collected for the build in progress; collected at most once per build. */
+    @Volatile
+    private var prepared: CollectedContributions? = null
+
+    /** Starts a reload: forgets what a previous, possibly failed build collected. */
+    fun beginBuild() {
+        prepared = null
+    }
+
+    /**
+     * Runs every contributor once for the build in progress and keeps the result, so shader composition can read
+     * contributed includes and [generate] adds exactly the same files.
+     */
+    fun prepareContributions(): CollectedContributions = synchronized(this) {
+        prepared ?: run {
+            var meta = PackMeta.default
+            ConfigManagerImpl.mergeOtherFolders.forEach { name ->
+                val target = DATA_FOLDER.parentFile.subFolder(name)
+                runCatching {
+                    when {
+                        target.isDirectory -> File(target, "pack.mcmeta").takeIf { it.isFile }?.let { meta += it.toMcmeta() }
+                        target.extension == "zip" -> java.util.zip.ZipFile(target).use { zip ->
+                            zip.getEntry("pack.mcmeta")?.let { e -> meta += zip.getInputStream(e).use { it.readAllBytes() }.toMcmeta() }
+                        }
+                    }
+                }
+            }
+            PackContributionRegistry.collect(contributions.contributions(), ConfigManagerImpl.namespace,
+                meta.overlays?.entries.orEmpty()).also {
+                prepared = it
+                contributions.stage(it)
+            }
+        }
+    }
+
+    /**
+     * Every shader include the build in progress can see: the operator's merged folders, plugin contributions and
+     * the includes Glyph itself has queued so far. Used to validate shader extensions and legacy snippets.
+     */
+    fun includeSource(): ShaderIncludeSource {
+        val merged = PackIncludeSource(ConfigManagerImpl.mergeOtherFolders.map { File(DATA_FOLDER.parentFile, it) })
+        val contributed = PackIncludeSource.ofFiles(prepareContributions().files.map { file -> file.path to { file.bytes } })
+        val own = PackIncludeSource.ofFiles(synchronized(tasks) { tasks.values.flatMap { it.toList() } }.map { (_, file) -> file.path to file })
+        return PackIncludeSource.combine(merged, contributed, own)
+    }
+
     internal fun generate(info: ReloadInfo): CompiledPack {
         val sender = info.sender
         val resourcePack = runCatching {
@@ -44,8 +92,7 @@ object PackGenerator {
             PackOverlay.entries.forEach {
                 it.loadAssets()
             }
-            val collected = PackContributionRegistry.collect(contributions.contributions(), ConfigManagerImpl.namespace,
-                meta.overlays?.entries.orEmpty())
+            val collected = prepareContributions()
             lastContributionDiagnostics = collected.diagnostics
             collected.diagnostics.forEach {
                 if (it.level == PackDiagnostic.Level.INFO) info("Pack contribution $it") else warn("Pack contribution $it")
@@ -68,9 +115,11 @@ object PackGenerator {
         }.getOrElse {
             it.handle(sender, "Unable to make a resource pack.")
             synchronized(tasks) { tasks.clear() }
+            prepared = null
             throw it
         }
         synchronized(tasks) { tasks.clear() }
+        prepared = null
         return resourcePack
     }
 

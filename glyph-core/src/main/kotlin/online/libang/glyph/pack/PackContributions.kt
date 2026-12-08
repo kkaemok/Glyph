@@ -20,8 +20,16 @@ class ContributedFile(val owner: Key, val path: String, val bytes: ByteArray, va
 class CollectedContributions(
     val files: List<ContributedFile>,
     val overlays: List<PackMeta.OverlayEntry>,
-    val diagnostics: List<PackDiagnostic>
-)
+    val diagnostics: List<PackDiagnostic>,
+    /** Every contribution the build considered, in collection order. */
+    val contributions: List<PackContribution> = emptyList(),
+    /** Keys of contributions skipped as a whole. */
+    val skipped: Set<Key> = emptySet(),
+) {
+    companion object {
+        val EMPTY = CollectedContributions(emptyList(), emptyList(), emptyList())
+    }
+}
 
 /**
  * Thread-safe registry. Pairwise ownership overlaps are rejected at registration, so the caller learns immediately;
@@ -29,6 +37,28 @@ class CollectedContributions(
  */
 class PackContributionRegistry : GlyphPacks {
     private val entries = TreeMap<Key, PackContribution>(KEY_ORDER)
+    private val staged = IdentityHashMap<PackContribution, PackContributionResult>()
+    private val published = IdentityHashMap<PackContribution, PackContributionResult>()
+
+    /** Records what the build in progress did with each contribution; visible once the build completed. */
+    fun stage(collected: CollectedContributions) {
+        val results = IdentityHashMap<PackContribution, PackContributionResult>()
+        for (contribution in collected.contributions) {
+            val key = contribution.key()
+            val files = collected.files.count { it.owner == key }
+            val messages = collected.diagnostics.filter { it.owner == key }.map { it.message }
+            results[contribution] = PackContributionResult(key !in collected.skipped, files, messages)
+        }
+        synchronized(entries) { staged.clear(); staged.putAll(results) }
+    }
+
+    fun publish() = synchronized(entries) {
+        published.keys.retainAll(entries.values.toSet())
+        published.putAll(staged.filterKeys { entries[it.key()] === it })
+        staged.clear()
+    }
+
+    fun discard() = synchronized(entries) { staged.clear() }
 
     override fun register(contribution: PackContribution): PackContributionHandle {
         synchronized(entries) {
@@ -46,8 +76,12 @@ class PackContributionRegistry : GlyphPacks {
     private inner class Handle(private val contribution: PackContribution) : PackContributionHandle {
         override fun key(): Key = contribution.key()
         override fun active(): Boolean = synchronized(entries) { entries[contribution.key()] === contribution }
+        override fun lastBuild(): Optional<PackContributionResult> = synchronized(entries) { Optional.ofNullable(published[contribution]) }
         override fun close() {
-            synchronized(entries) { if (entries[contribution.key()] === contribution) entries.remove(contribution.key()) }
+            synchronized(entries) {
+                if (entries[contribution.key()] === contribution) entries.remove(contribution.key())
+                published.remove(contribution)
+            }
         }
     }
 
@@ -82,10 +116,15 @@ class PackContributionRegistry : GlyphPacks {
             val files = ArrayList<ContributedFile>()
             val overlays = ArrayList<PackMeta.OverlayEntry>()
             val diagnostics = ArrayList<PackDiagnostic>()
+            val skipped = HashSet<Key>()
             val knownOverlays = existingOverlays.associateByTo(HashMap()) { it.directory }
-            for (contribution in contributions.sortedWith(Comparator.comparing(PackContribution::key, KEY_ORDER))) {
+            val sorted = contributions.sortedWith(Comparator.comparing(PackContribution::key, KEY_ORDER))
+            for (contribution in sorted) {
                 val key = contribution.key()
-                fun skip(reason: String) = diagnostics.add(PackDiagnostic(PackDiagnostic.Level.ERROR, key, "skipped for this build: $reason"))
+                fun skip(reason: String) {
+                    skipped += key
+                    diagnostics.add(PackDiagnostic(PackDiagnostic.Level.ERROR, key, "skipped for this build: $reason"))
+                }
                 if (glyphNamespace in contribution.namespaces()) {
                     skip("namespace '$glyphNamespace' is Glyph's configured namespace")
                     continue
@@ -109,7 +148,7 @@ class PackContributionRegistry : GlyphPacks {
                 diagnostics += PackDiagnostic(PackDiagnostic.Level.INFO, key,
                     "${sink.files.size} file(s), ${entries.size} overlay(s)")
             }
-            return CollectedContributions(files, overlays, diagnostics)
+            return CollectedContributions(files, overlays, diagnostics, sorted, skipped)
         }
 
         private fun PackOverlayEntry.toMeta() = PackMeta.OverlayEntry(

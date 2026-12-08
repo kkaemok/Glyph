@@ -47,8 +47,10 @@ after the key was registered again by someone else, has no effect.
 ### Build lifecycle
 
 Registrations and removals apply at the next pack build (a Glyph reload, including the one CraftEngine triggers). A
-build uses the registrations present when its contribution step starts. During a reload, Glyph's managers first queue
-their files, including the composed shaders. Pack generation then adds, in this order:
+build uses the registrations present when its contribution step starts: contributors run once per build, at the
+latest when Glyph composes its core shaders, so shader includes you contribute are validated (GLYPH_SHADER_EXTENSIONS.md)
+and the pack contains exactly the files that were validated. During a reload, Glyph's managers first queue their
+files, including the composed shaders. Pack generation then adds, in this order:
 
 1. `merge-other-folders`, in configuration order, merged into Glyph's default metadata (unchanged).
 2. Glyph's overlay assets.
@@ -63,6 +65,10 @@ A contribution is skipped **as a whole** for that build, with an error in the lo
 path it does not own or adds a path twice, owns the server's configured Glyph namespace, or declares an overlay whose
 directory already exists with a different format range. The rest of the pack is built normally. Byte arrays are copied
 when added.
+
+`PackContributionHandle.lastBuild()` reports the last **completed** build: whether the contribution was included, how
+many files it added, and the reason it was skipped. A failed build publishes nothing; read it from
+`Glyph.addReloadEndTask`.
 
 ### Merge policies
 

@@ -94,6 +94,7 @@ class GlyphImpl(val bootstrap: GlyphBootstrap) : Glyph {
         reloadStartTask.forEach {
             it()
         }
+        PackGenerator.beginBuild()
         val result = runCatching {
             managers.forEach {
                 it.preReload()
@@ -121,9 +122,15 @@ class GlyphImpl(val bootstrap: GlyphBootstrap) : Glyph {
                     ConfigManagerImpl.packType.generate(this),
                     System.currentTimeMillis() - time
                 )
+            }.also {
+                // The pack is built and written: extensions and contributions can now see what it contains.
+                ShaderManagerImpl.shaders.publish()
+                PackGenerator.contributions.publish()
             }
         }.getOrElse {
             it.handle(info.sender, "Unable to reload.")
+            ShaderManagerImpl.shaders.discard()
+            PackGenerator.contributions.discard()
             Failure(it)
         }
         reloadEndTask.forEach {
