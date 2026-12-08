@@ -134,6 +134,14 @@ bukkitPluginYaml {
                 "glyph.pointer.remove" to true
             )
         }
+        create("glyph.shader") {
+            description = "Accesses to shader diagnostics command."
+            default = Permission.Default.OP
+            children = mapOf(
+                "glyph.shader.status" to true,
+                "glyph.shader.explain" to true
+            )
+        }
         create("glyph.popup") {
             description = "Accesses to popup command."
             default = Permission.Default.OP

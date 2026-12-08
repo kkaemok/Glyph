@@ -542,6 +542,46 @@ object CommandManager : GlyphManager {
                     }
                     //Pointer remove
                 })
+        }.children("shader") {
+            it.description(CommandMessage("glyph.shader.description", Component.text("Inspects composed core text shaders.")))
+                .permission("glyph.shader")
+                .executes(object : CommandListener {
+                    private val line = library.registerKey(CommandMessage("glyph.shader.message.line", Component.text("[text]")))
+                    private val invalid = library.registerKey(CommandMessage("glyph.shader.message.invalid", Component.text("Usage: /glyph shader explain <26.1|26.2|26.3> <vertex|fragment> <line>")))
+
+                    //Shader status
+                    @Command
+                    @Description(key = "glyph.shader.status.description", defaultValue = "Lists shader extensions and the last build's diagnostics.")
+                    @Permission("glyph.shader.status")
+                    fun status(@Source me: BetterCommandSource) {
+                        val extensions = ShaderManagerImpl.shaders.extensions()
+                        line.send(me, mapOf("text" to Component.text("Structured extensions: " +
+                            extensions.joinToString { e -> e.key().asString() }.ifEmpty { "none" })))
+                        ShaderManagerImpl.lastDiagnostics().forEach { d -> line.send(me, mapOf("text" to Component.text(d.toString()))) }
+                        line.send(me, mapOf("text" to Component.text("Composed shaders and shader-map.json: plugins/Glyph/.cache/shaders")))
+                    }
+                    //Shader status
+
+                    //Shader explain
+                    @Command
+                    @Description(key = "glyph.shader.explain.description", defaultValue = "Maps a client shader error line to its contributor.")
+                    @Permission("glyph.shader.explain")
+                    fun explain(@Source me: BetterCommandSource, client: String, stage: String, number: String) {
+                        val target = online.libang.glyph.api.shader.ShaderClient.entries.firstOrNull { c -> c.name == "V" + client.replace('.', '_') }
+                        val type = when (stage.lowercase()) {
+                            "vertex", "vsh" -> kr.toxicity.hud.api.manager.ShaderManager.ShaderType.TEXT_VERTEX
+                            "fragment", "fsh" -> kr.toxicity.hud.api.manager.ShaderManager.ShaderType.TEXT_FRAGMENT
+                            else -> null
+                        }
+                        val n = number.toIntOrNull()
+                        if (target == null || type == null || n == null) return invalid.send(me)
+                        val origin = ShaderManagerImpl.explain(target, type, n)
+                        line.send(me, mapOf("text" to Component.text(origin?.let { o ->
+                            "Line $n: ${o.origin}" + if (o.line > 0) " line ${o.line}" else " (generated or include)"
+                        } ?: "Line $n is not in the last build of $client ${type.fileName}")))
+                    }
+                    //Shader explain
+                })
         }
 
 
