@@ -149,6 +149,20 @@ pack priority. CraftEngine controls external merge conflicts. Glyph does not con
 arbitrary post-effect graphs. Player post-effect keys use Paper's 26.3 API on the
 player's owning thread and require matching client pack assets.
 
+## Shader extensions (`shader.yml`)
+
+```yaml
+# How legacy addTagSupplier snippets are treated on 26.3 clients.
+legacy-extension-environment: auto   # or: full
+```
+
+`auto` (default) keeps the complete Globals/effect environment only for legacy
+shader snippets that use Globals without declaring it, so plugins such as
+TunaCan and DongwonMinimap no longer add `Globals` to GUI text variants. `full`
+restores Glyph 1.x behaviour on 26.3. 26.1/26.2 overlays are unaffected. Existing
+`shader.yml` files need no change: a missing key means `auto`. See
+[shader extensions](GLYPH_SHADER_EXTENSIONS.md).
+
 ## Velocity HUD ownership
 
 `velocity-hud-servers: []` disables proxy HUDs by default, including existing

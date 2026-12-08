@@ -57,6 +57,14 @@ Dynamic assets must be precompiled into fonts. Bounded selectors prevent an
 untrusted or changing identifier from causing runtime pack generation. Names
 and fallbacks are resolved against the compiled candidate set.
 
+Core text shaders are composed by `shader/compose`: a registry of structured
+extensions (public API `online.libang.glyph.api.shader`), a planner (client
+targeting, symbol/varying/budget checks, deterministic owners) and a composer
+that fills the templates line by line. Legacy `addTagSupplier` lines are copied
+verbatim; requirements such as Globals are emitted per variant. The planner and
+composer are pure and tested against the real templates and consumer snippets.
+See GLYPH_SHADER_EXTENSIONS.md.
+
 Version-specific shader transformations belong to a backend. Compare against
 the matching vanilla shader; preserve ordinary text rendering. Core shader
 coexistence and `minecraft:end_of_frame` cannot be composed blindly. Post-effects

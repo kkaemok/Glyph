@@ -8,6 +8,7 @@ Stop the server and retain your existing BetterHud files. Install Glyph in place
 - Glyph's implementation, entrypoints, typed state, and post-effects remain under `online.libang.glyph`. Early integrations compiled against the initial snapshot's renamed `online.libang.glyph.api.player`, manager, popup, or event types must recompile with the restored `kr.toxicity.hud.api` contracts; Glyph has no stable published API release yet.
 - Java 25 and Paper 26.x are required. Spigot, Fabric and 1.21.x adapters are removed initially.
 - Regenerate/reapply the pack. The 26.3 shader templates live in `Glyph/shaders/26.3`; old custom shaders are not automatically converted to ShaderC/OIT. Older 26.x templates remain under `Glyph/shaders`.
+- Glyph 2.0 adds four anchors (`#GlyphDeclarations`, `#GlyphVertexBegin`, `#GlyphVertexEnd`, `#GlyphFragmentShade`) to the stock templates; unmodified templates upgrade automatically. Customised templates keep working but skip structured shader extensions until the anchors are added (GLYPH_SHADER_EXTENSIONS.md).
 - Different files at the same pack path now fail with both origins. Identical files coalesce. Resolve fonts/shaders/post-effects explicitly.
 - `enable-protection: true` is rejected: invalid ZIP metadata conflicts with deterministic output. Disable it before reload.
 - ZIP/folder outputs repair missing/changed files. `clear-build-folder: true` removes files absent from the compiled pack in the configured folder. Use a dedicated generated-pack directory.

@@ -31,17 +31,33 @@ ScreenSize calculations. Ordinary positioning, opacity, relative scaling,
 server-driven image/timeline animation and text rendering require no Globals.
 The normal text pipeline, font keys and external bossbar handling are unchanged.
 
-Shader API tag extensions conservatively retain the complete uniform/effect
-environment. This preserves extensions that read Globals or change a property
-at runtime. There is no Essential-name check, client-mod dependency, or disabling
+Shader API tag extensions conservatively retained the complete uniform/effect
+environment in 1.x. Since 2.0, that applies unchanged on 26.1/26.2; on 26.3 it is
+kept only for legacy snippets that use Globals without visibly declaring it
+(shader.yml `legacy-extension-environment`, see GLYPH_SHADER_EXTENSIONS.md).
+Structured extensions declare their needs per variant and never select FULL. There is no Essential-name check, client-mod dependency, or disabling
 of configured HUD effects. The user confirmed that this restored Essential's
 buttons on Vulkan with the reported pack.
 
-Existing pristine 26.3 vertex templates are upgraded using the normalized SHA-256
-fingerprints of the two previously shipped stock revisions. Both LF and CRLF
+Existing pristine 26.3 templates are upgraded using the normalized SHA-256
+fingerprints of the previously shipped stock revisions (including the pre-2.0
+vertex and fragment templates, which lacked the compositor anchors). Both LF and CRLF
 files qualify. Custom shader files, including stock files with user edits, are
 preserved. For customized templates, port the conditional feature guards into
 the customized shader before expecting the dependency removal.
+
+## Glyph 2.0 composition (Phase 1)
+
+Composed 26.3 outputs (ordinary HUD; TunaCan, DongwonMinimap and both legacy
+snippets; a world-only structured extension; structured plus legacy) were
+compiled with the client's exact ShaderC options and reflected with SPIRV-Cross
+for GUI, grayscale GUI, world, see-through and OIT variants: 72/72 compile.
+Globals appears only in: TunaCan's GUI fragment; the minimap's world,
+see-through and OIT vertex; the structured extension's world and OIT vertex.
+The ordinary HUD declares none. Before 2.0 either legacy consumer forced FULL,
+adding Globals to the GUI vertex shader as well. Vertex outputs and fragment
+inputs agree in every variant. Reproduce with `:glyph-core:test` (writes
+`glyph-core/build/composed-shaders`) and `tools/shaders/ReflectVariants.java`.
 
 ## Verification and limitations
 
