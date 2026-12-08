@@ -205,6 +205,19 @@ uses the bridge. Paper's lazy `asVanilla` wrapper was not adopted: the transport
 wrapper's `equals` converts anyway. These are single-thread microbenchmarks on a noisy machine, not server
 measurements. Netty CPU per player scales with frames that actually change.
 
+Upstream PR #545 (open, unreviewed) makes three changes. Glyph's position on each:
+
+* **JSON round trip.** #545 replaces it with a hand-written, text-only node copier that caches converted styles, and
+  falls back to JSON for anything else. Glyph uses Paper's own bridge instead, which handles every component type
+  and is proven equal above. The copier's larger reported gain comes from a BetterHud profile in which conversion
+  ran on scheduler threads. In Glyph, conversion runs on the Netty event loop. A custom copier would be considered
+  only if a live Leaf 26.3 profile shows conversion as a material share of Netty time.
+* **Double encoding.** #545 stops encoding each bossbar packet into a scratch buffer just to read its UUID. Glyph's
+  interceptor never encodes: it reads packets with `ClientboundBossEventPacket.dispatch` and bypasses its own sends
+  with a flag (`BossBarInterceptor`, `BossBarHudTransport.send`).
+* **Skipping unchanged frames.** #545 compares a 64-bit digest, so a hash collision can drop a real update. Glyph's
+  `HudRenderCache` compares the built component with `equals` (since the fork began, `e05fdd0`).
+
 ## Offline shader checks
 
 Used the official release client jars and their actual includes: resource format
