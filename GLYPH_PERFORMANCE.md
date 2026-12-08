@@ -177,6 +177,34 @@ for this primitive harness. No server TPS or whole-renderer speed claim follows.
 We retained per-player ticking and the existing JSON component bridge because
 there is no equivalent live benchmark justifying a scheduling/bridge replacement.
 
+## Bossbar component conversion (2026-12-08)
+
+Each changed HUD frame is converted from Adventure to a native component, and external bar names the other way during
+reconciliation. Both run on the player's Netty event loop, not on the tick thread. BetterHud converted through a JSON
+string (Gson, then `CraftChatMessage`). Upstream PR #545 reported a large tick-time gain from removing that round trip,
+measured on BetterHud with 40 simulated players. Glyph already skips unchanged frames, so only the conversion was
+measured.
+
+Command: `./gradlew :glyph-transport-paper:test -Dglyph.codecBench=true`. Linux container (shared vCPUs), JDK 25,
+20,000 warm-up and 20,000 timed iterations, HUD-shaped frames with N glyph runs in per-element fonts. ns/op; the 26.3
+row was run once against the 26.3 dev bundle.
+
+| Classes | Children | JSON → native | Paper bridge → native | JSON → Adventure | Paper bridge → Adventure |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| 26.1.2 | 10 | 22,292 | 19,226 | 30,493 | 18,729 |
+| 26.1.2 | 50 | 104,959 | 71,706 | 149,637 | 93,068 |
+| 26.1.2 | 200 | 405,084 | 297,375 | 598,980 | 332,688 |
+| 26.3 | 10 | 21,832 | 18,156 | 31,391 | 25,631 |
+| 26.3 | 50 | 135,838 | 104,130 | 141,016 | 85,565 |
+| 26.3 | 200 | 398,472 | 289,048 | 568,890 | 336,097 |
+
+Paper's bridge (`PaperAdventure.WRAPPER_AWARE_SERIALIZER`, `asAdventure`) is 14–32% faster to native and 18–44%
+faster to Adventure. `BossBarCodecEquivalenceTest` shows equal output in both directions over a corpus of styles,
+fonts, shadow colours, events, translatable, keybind, selector and score components, on both dev bundles. Glyph 2.0
+uses the bridge. Paper's lazy `asVanilla` wrapper was not adopted: the transport compares names every frame, and the
+wrapper's `equals` converts anyway. These are single-thread microbenchmarks on a noisy machine, not server
+measurements. Netty CPU per player scales with frames that actually change.
+
 ## Offline shader checks
 
 Used the official release client jars and their actual includes: resource format
