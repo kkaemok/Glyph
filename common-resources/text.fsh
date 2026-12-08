@@ -43,6 +43,7 @@ void main() {
 #elif defined(IS_GUI)
     fragColor = color;
 #else
+    #GlyphFragmentFog
     fragColor = apply_fog(color, sphericalVertexDistance, cylindricalVertexDistance, FogEnvironmentalStart, FogEnvironmentalEnd, FogRenderDistanceStart, FogRenderDistanceEnd, FogColor);
 #endif
 }

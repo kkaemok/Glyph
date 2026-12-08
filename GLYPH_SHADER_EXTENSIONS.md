@@ -54,8 +54,10 @@ collide on them.
 | `FRAGMENT_DECLARATIONS` | file scope of `text.fsh` | – |
 | `FRAGMENT_SHADE` | body of `vec4 glyph_shade_N(vec4 color)` | Fragments of claimed vertices: before Glyph's discard, fog and order-independent-transparency handling. Must return the colour |
 
-- `FogPolicy.EXEMPT_CLAIMED` pushes the fog distances of claimed world vertices below the fog start. That
-  replaces the minimap's `-1e6` workaround.
+- `FogPolicy.EXEMPT_CLAIMED`: fragments of claimed world vertices skip fog. The fragment template's
+  `#GlyphFragmentFog` anchor sits directly before fog is applied (on 26.3 inside `calculateFinalColor`, after
+  order-independent-transparency handling); there an exempt owner's fragment returns its colour unfogged. Fog
+  distances are not touched, so no negative-distance workaround is needed.
 - `glyphOwner` is a flat varying. It is set to 0 at the start of `main`, so a legacy snippet that returns early
   never inherits an owner.
 
@@ -140,8 +142,9 @@ world variants untouched, and the reverse is also true.
 
 ## Templates
 
-The stock templates have four anchors: `#GlyphDeclarations`, `#GlyphVertexBegin`, `#GlyphVertexEnd` and
-`#GlyphFragmentShade`.
+The stock templates have four required anchors: `#GlyphDeclarations`, `#GlyphVertexBegin`, `#GlyphVertexEnd` and
+`#GlyphFragmentShade`. The fragment templates also have the optional `#GlyphFragmentFog`, directly before world fog
+is applied. Without it, `FogPolicy.EXEMPT_CLAIMED` has no effect for that client and the build reports a warning.
 
 - Unmodified installed templates are upgraded automatically.
 - A customised template keeps working as before. If it lacks an anchor, structured extensions are skipped for

@@ -17,7 +17,8 @@ internal object ShaderTemplateStore {
         "text.fsh" to setOf(
             "89f68e7337d617aeb71a8a2ff6486fb5deb2dfe4f359f16bbb147767768c6b4d",
             "0341f30fe651ca08afdc8393c158d05cfbcea606fe161f320f5e1582fc30af48",
-            "0d9e893614a573db434ca2922c6d22c361ea97893b3661f5f39b98ebd5c68538" // 2.0 anchors, before dead-branch removal
+            "0d9e893614a573db434ca2922c6d22c361ea97893b3661f5f39b98ebd5c68538", // 2.0 anchors, before dead-branch removal
+            "6eef58ce27b726daf5cb8fb5f20468347f0df3866b90a10779da5e6cb5899483" // 2.0, before #GlyphFragmentFog
         )
     )
 
@@ -28,9 +29,10 @@ internal object ShaderTemplateStore {
         "7f908a27a0ac44f5748d52f33596d4dd2399b8cc6e519c597dd3a1fe8e87904d"
     )
 
-    // Stock 26.3 fragment template before the 2.0 anchors.
+    // Stock 26.3 fragment templates before the 2.0 anchors, and with them but before #GlyphFragmentFog.
     internal val previous263FragmentHashes = setOf(
-        "1161631841583cc9987008f33ae6277598390d6995b07a9f308ae58ec698a9b7"
+        "1161631841583cc9987008f33ae6277598390d6995b07a9f308ae58ec698a9b7",
+        "49321835f51352d1fbf62dab0fdacddf9b0ab5ba8b4c20362b7e17b94b226b3a"
     )
 
     fun read(path: Path, bundled: String, previousHashes: Set<String> = emptySet()): List<String> {

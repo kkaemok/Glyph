@@ -21,7 +21,8 @@ class ShaderComposerTest {
         "}",
     )
     private val fragment = listOf("#version 330", "#GlyphDeclarations", "#GenerateOtherDefinedMethod", "void main() {",
-        "    vec4 color = vertexColor;", "    #GlyphFragmentShade", "    #GenerateOtherMainMethod", "    fragColor = color;", "}")
+        "    vec4 color = vertexColor;", "    #GlyphFragmentShade", "    #GenerateOtherMainMethod",
+        "    #GlyphFragmentFog", "    fragColor = apply_fog(color);", "}")
 
     private fun plan(vararg extensions: ShaderExtension, client: ShaderClient = ShaderClient.V26_3) =
         ShaderPlanner.plan(ShaderExtensionRegistry.order(extensions.toList()), ShaderProfile.of(client))
@@ -107,14 +108,21 @@ class ShaderComposerTest {
         val transform = vertex.indexOf("if (glyphOwner == 1) glyph_transform_1(pos);")
         val position = vertex.indexOf("    gl_Position = vec4(pos, 1.0);")
         assertTrue(begin in 0 until position && position < claim1 && claim1 < claim2 && claim2 < transform, vertex)
-        assertContains(vertex, "if (glyphOwner == 1) { sphericalVertexDistance = -1.0e6; cylindricalVertexDistance = -1.0e6; }")
-        assertFalse("glyphOwner == 2) { spherical" in vertex)
+        // Fog exemption no longer rewrites the vertex fog distances.
+        assertFalse("VertexDistance" in vertex)
         assertContains(vertex, "layout(location = 15) flat out int glyphOwner;")
         val shade = compose(p, type = ShaderType.TEXT_FRAGMENT).text
         assertContains(shade, "layout(location = 15) flat in int glyphOwner;")
         assertContains(shade, "vec4 glyph_shade_1(vec4 color) {")
-        assertTrue(shade.indexOf("if (glyphOwner == 1) color = glyph_shade_1(color);") < shade.indexOf("    fragColor = color;"))
+        val skip = shade.indexOf("    if (glyphOwner == 1) return color;")
+        assertTrue(shade.indexOf("if (glyphOwner == 1) color = glyph_shade_1(color);") < skip, shade)
+        assertTrue(skip < shade.indexOf("    fragColor = apply_fog(color);"), shade)
+        assertEquals("#if ${TextVariant.WORLD.condition()}", shade.lines()[shade.lines().indexOf("    if (glyphOwner == 1) return color;") - 1])
+        assertFalse("glyphOwner == 2) return" in shade)
         assertFalse("glyph_shade_2" in shade)
+        // 26.1/26.2 apply fog in main, so the exempt fragment writes its colour and returns there.
+        val legacy = compose(plan(first, second, client = ShaderClient.V26_2), type = ShaderType.TEXT_FRAGMENT).text
+        assertContains(legacy, "    if (glyphOwner == 1) { fragColor = color; return; }")
     }
 
     @Test fun `missing anchors are detected per stage`() {

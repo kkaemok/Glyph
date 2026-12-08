@@ -78,7 +78,7 @@ class LegacyEquivalenceTest {
             val stage = if (type == ShaderType.TEXT_VERTEX) "vertex" else "fragment"
             val tags = emptyTags + legacy[stage].orEmpty()
             // Glyph 1.x templates had no 2.0 anchors.
-            val anchors = ShaderComposer.requiredAnchors(type).map { "#$it" }
+            val anchors = (ShaderComposer.requiredAnchors(type) + ShaderComposer.FRAGMENT_FOG).map { "#$it" }
             val old = glyph1(template.filterNot { it.trim() in anchors }, { tags[it] }, replace)
             val plan = ShaderPlan.empty(ShaderProfile.of(client))
             val new = ShaderComposer.compose(template, type, plan, builtins, { tags[it] }, replace).text

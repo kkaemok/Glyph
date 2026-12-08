@@ -47,7 +47,15 @@ data class TextShaderBuild(
                     legacy.values.flatMapTo(HashSet()) { it.locations },
                     legacy.values.flatMapTo(HashSet()) { it.symbols },
                     legacy.values.any { it.unresolved.isNotEmpty() },
-                ), includes)
+                ), includes).let { plan ->
+                    // The fog anchor is optional so customised 2.0 templates keep working; fog then applies as before.
+                    val exempt = plan.fogExempt
+                    if (exempt.isEmpty() || ShaderComposer.FRAGMENT_FOG in ShaderComposer.tags(templates.getValue(ShaderType.TEXT_FRAGMENT))) plan
+                    else plan.copy(diagnostics = plan.diagnostics + exempt.map {
+                        ShaderDiagnostic(ShaderDiagnostic.Level.WARNING, it.extension.key(), "$label: the customised fragment " +
+                            "template lacks #${ShaderComposer.FRAGMENT_FOG}; FogPolicy.EXEMPT_CLAIMED has no effect for ${profile.client}")
+                    })
+                }
             }
             // Legacy snippets may rely on Globals and effects without declaring them. 26.1/26.2 keep the old FULL
             // environment whenever a legacy snippet exists; 26.3 keeps it only when analysis cannot show that the

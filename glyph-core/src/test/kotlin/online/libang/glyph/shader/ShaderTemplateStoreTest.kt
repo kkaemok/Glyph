@@ -78,6 +78,8 @@ class ShaderTemplateStoreTest {
             Triple("fixtures/shader/legacy-v2/text.fsh", "text.fsh", ShaderTemplateStore.previousLegacyHashes.getValue("text.fsh")),
             Triple("fixtures/shader/legacy-v3/text.vsh", "text.vsh", ShaderTemplateStore.previousLegacyHashes.getValue("text.vsh")),
             Triple("fixtures/shader/legacy-v3/text.fsh", "text.fsh", ShaderTemplateStore.previousLegacyHashes.getValue("text.fsh")),
+            Triple("fixtures/shader/legacy-v4/text.fsh", "text.fsh", ShaderTemplateStore.previousLegacyHashes.getValue("text.fsh")),
+            Triple("fixtures/shader/26.3/text-v6.fsh", "shader/26.3/text.fsh", ShaderTemplateStore.previous263FragmentHashes),
         )
         for ((old, current, hashes) in cases) {
             val bundled = resource(current)

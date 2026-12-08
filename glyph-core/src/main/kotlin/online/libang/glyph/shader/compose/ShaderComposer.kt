@@ -1,7 +1,6 @@
 package online.libang.glyph.shader.compose
 
 import kr.toxicity.hud.api.manager.ShaderManager.ShaderType
-import online.libang.glyph.api.shader.FogPolicy
 import online.libang.glyph.api.shader.ShaderRequirement
 import online.libang.glyph.api.shader.ShaderSource
 import online.libang.glyph.api.shader.ShaderStage
@@ -31,6 +30,8 @@ object ShaderComposer {
     const val VERTEX_BEGIN = "GlyphVertexBegin"
     const val VERTEX_END = "GlyphVertexEnd"
     const val FRAGMENT_SHADE = "GlyphFragmentShade"
+    /** Optional: immediately before world fog is applied; claimed fragments of fog-exempt extensions skip fog there. */
+    const val FRAGMENT_FOG = "GlyphFragmentFog"
 
     /** BetterHud's tag syntax: the first `#Word` on a line names the tag. */
     private val tagPattern: Pattern = Pattern.compile("#(?<name>[a-zA-Z]+)")
@@ -68,6 +69,7 @@ object ShaderComposer {
                 tag == VERTEX_BEGIN -> writer.vertexBegin(plan)
                 tag == VERTEX_END -> writer.vertexEnd(plan)
                 tag == FRAGMENT_SHADE -> writer.fragmentShade(plan)
+                tag == FRAGMENT_FOG -> writer.fragmentFog(plan)
                 tag != null && tag in builtins -> builtins.getValue(tag)().forEachIndexed { i, it -> writer.line(it, "glyph:$tag", i + 1) }
                 tag != null && legacy(tag) != null -> writer.legacy(tag, legacy(tag)!!)
                 else -> writer.line(line, "template:${type.fileName}", index + 1)
@@ -181,12 +183,12 @@ object ShaderComposer {
                 "    if (glyphOwner == 0 && glyph_claim_${planned.index}()) glyphOwner = ${planned.owner};")
             for (planned in claimers) if (ShaderStage.VERTEX_TRANSFORM in planned.extension.stages())
                 guarded(planned.guard, "    if (glyphOwner == ${planned.owner}) glyph_transform_${planned.index}(pos);")
-            for (planned in claimers) {
-                if (planned.extension.fogPolicy() != FogPolicy.EXEMPT_CLAIMED || TextVariant.WORLD !in planned.extension.variants()) continue
-                // Vanilla fog is zero below its start distance; this replaces the minimap's ad hoc -1e6 trick.
-                guarded(TextVariant.WORLD.condition(),
-                    "    if (glyphOwner == ${planned.owner}) { sphericalVertexDistance = -1.0e6; cylindricalVertexDistance = -1.0e6; }")
-            }
+        }
+
+        /** Fog-exempt owners leave before fog is applied; the template places the anchor in the world fog branch. */
+        fun fragmentFog(plan: ShaderPlan) {
+            for (planned in plan.fogExempt)
+                guarded(TextVariant.WORLD.condition(), "    if (glyphOwner == ${planned.owner}) ${plan.profile.skipFog}")
         }
 
         fun fragmentShade(plan: ShaderPlan) {

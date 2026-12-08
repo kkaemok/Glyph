@@ -17,13 +17,18 @@ data class ShaderProfile(
     val builtInVertexSampler0: Boolean,
     /** On 26.3 a declared but unbound Globals block fails the draw, so legacy snippets are analysed (Phase 0). */
     val analyseLegacyGlobals: Boolean,
+    /**
+     * Statement at `#GlyphFragmentFog` that ends the current fragment's colour computation without fog: 26.3 applies
+     * fog inside `calculateFinalColor(color)` (after order-independent-transparency handling), 26.1/26.2 in `main`.
+     */
+    val skipFog: String,
 ) {
     val mainSourceName = "minecraft:core/text"
 
     companion object {
         fun of(client: ShaderClient) = when (client) {
-            ShaderClient.V26_3 -> ShaderProfile(client, "#include", true, true, false, false, true)
-            else -> ShaderProfile(client, "#moj_import", false, false, true, true, false)
+            ShaderClient.V26_3 -> ShaderProfile(client, "#include", true, true, false, false, true, "return color;")
+            else -> ShaderProfile(client, "#moj_import", false, false, true, true, false, "{ fragColor = color; return; }")
         }
     }
 }
@@ -50,6 +55,9 @@ data class ShaderPlan(
     val diagnostics: List<ShaderDiagnostic>,
 ) {
     val claimers get() = extensions.filter { it.owner != null }
+
+    /** Claimers whose world fragments receive no fog ([FogPolicy.EXEMPT_CLAIMED]). */
+    val fogExempt get() = claimers.filter { it.extension.fogPolicy() == FogPolicy.EXEMPT_CLAIMED && TextVariant.WORLD in it.extension.variants() }
 
     fun guardOf(predicate: (PlannedExtension) -> Boolean): String? {
         val variants = extensions.filter(predicate).flatMapTo(sortedSetOf()) { it.extension.variants() }

@@ -123,6 +123,11 @@ class TextShaderBuildTest {
         assertEquals("#if ${TextVariant.WORLD.condition()}", vertex[include - 1])
         assertEquals(2, vertex.count { it == "#include <minecraft:globals.glsl>" })
         assertContains(vertex, "#define GLYPH_SHADER_PROPERTIES 0")
+        // EXEMPT_CLAIMED skips fog in calculateFinalColor, after OIT handling and before apply_fog.
+        val fragment = compose("structured-world", ShaderClient.V26_3, build, legacy).getValue(ShaderType.TEXT_FRAGMENT).lines()
+        val skip = fragment.indexOf("    if (glyphOwner == 1) return color;")
+        assertTrue(skip > fragment.indexOfFirst { "sampleColorForAccumulation(color)" in it }, "skip after OIT handling")
+        assertTrue(skip < fragment.indexOfFirst { "color = apply_fog(" in it }, "skip before fog")
         // Not on legacy clients: the extension targets 26.3 only.
         assertTrue(build(ShaderClient.V26_1, legacy, ext).plan.extensions.isEmpty())
     }
@@ -151,5 +156,16 @@ class TextShaderBuildTest {
         assertContains(build.plan.diagnostics.single().message, "#GlyphDeclarations")
         val vertex = ShaderComposer.compose(old.getValue(ShaderType.TEXT_VERTEX), ShaderType.TEXT_VERTEX, build.plan, emptyMap(), { legacy(ShaderType.TEXT_VERTEX, it) }).text
         assertContains(vertex, Fixtures.tunacan.getValue("vertex").getValue("GenerateOtherMainMethod").joinToString("\n"))
+    }
+
+    @Test fun `a customised fragment template without the fog anchor reports that fog exemption has no effect`() {
+        val profile = ShaderProfile.of(ShaderClient.V26_3)
+        val custom = templates(ShaderClient.V26_3).mapValues { (_, lines) -> lines.filterNot { "#GlyphFragmentFog" in it } }
+        val exempt = extension { fog(FogPolicy.EXEMPT_CLAIMED) }
+        val build = TextShaderBuild.prepare(profile, custom, legacyOf(), builtins, ShaderExtensionRegistry.order(listOf(exempt)), ShaderIncludeSource.NONE)
+        assertEquals(listOf("test:ext"), build.plan.extensions.map { it.extension.key().asString() })
+        assertContains(build.plan.diagnostics.single().message, "#GlyphFragmentFog")
+        val plain = TextShaderBuild.prepare(profile, custom, legacyOf(), builtins, ShaderExtensionRegistry.order(listOf(extension())), ShaderIncludeSource.NONE)
+        assertTrue(plain.plan.diagnostics.isEmpty())
     }
 }

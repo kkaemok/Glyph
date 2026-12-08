@@ -39,6 +39,7 @@ vec4 calculateFinalColor(vec4 color) {
     vec4 fogColor = FogColor;
     #endif
 
+    #GlyphFragmentFog
     color = apply_fog(color, sphericalVertexDistance, cylindricalVertexDistance, FogEnvironmentalStart, FogEnvironmentalEnd, FogRenderDistanceStart, FogRenderDistanceEnd, fogColor);
     #endif
 
