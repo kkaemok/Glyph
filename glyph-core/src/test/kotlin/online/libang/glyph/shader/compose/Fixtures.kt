@@ -44,4 +44,31 @@ internal object Fixtures {
     )
 
     val minimapPack get() = PackIncludeSource(listOf(file("fixtures/consumers/dongwon_minimap/pack")))
+
+    /** DongwonMinimap's include files after its migration to the structured API (`GlyphStructuredHost`). */
+    val minimapStructuredPack get() = PackIncludeSource(listOf(file("fixtures/consumers/dongwon_minimap_structured/pack")))
+
+    /** DongwonMinimap's structured registration, copied from `GlyphStructuredHost.extension()`. */
+    val minimapExtension: ShaderExtension get() = ShaderExtension.builder(Key.key("dongwon_minimap", "minimap"))
+        .symbolPrefixes("mm", "dw_mm")
+        .clients(ShaderClient.V26_3)
+        .variants(TextVariant.WORLD)
+        .requires(ShaderRequirement.VERTEX_GLOBALS, ShaderRequirement.VERTEX_SAMPLER0)
+        .varying(ShaderVarying("mmA", GlslType.IVEC4, Interpolation.FLAT, 4))
+        .varying(ShaderVarying("mmB", GlslType.IVEC4, Interpolation.FLAT, 5))
+        .varying(ShaderVarying("mmLocal", GlslType.VEC2, Interpolation.SMOOTH, 6))
+        .varying(ShaderVarying("mmCam", GlslType.VEC4, Interpolation.FLAT, 7))
+        .varying(ShaderVarying("mmBasis", GlslType.VEC4, Interpolation.FLAT, 8))
+        .marker(MarkerClaim.textureSignature(233, 17, 201))
+        .marker(MarkerClaim.textureSignature(0, 217, 58))
+        .fog(FogPolicy.EXEMPT_CLAIMED)
+        .stage(ShaderStage.VERTEX_DECLARATIONS, ShaderSource.include("dongwon_minimap:vsh_core.glsl"))
+        .stage(ShaderStage.VERTEX_CLAIM, ShaderSource.inline("    return mm_detect();"))
+        .stage(ShaderStage.VERTEX_TRANSFORM, ShaderSource.inline(
+            "    gl_Position = mm_place();",
+            "    texCoord0 = UV0;",
+            "    vertexColor = vec4(1.0);"))
+        .stage(ShaderStage.FRAGMENT_DECLARATIONS, ShaderSource.include("dongwon_minimap:fsh_core.glsl"))
+        .stage(ShaderStage.FRAGMENT_SHADE, ShaderSource.inline("    return mm_shade(color);"))
+        .build()
 }

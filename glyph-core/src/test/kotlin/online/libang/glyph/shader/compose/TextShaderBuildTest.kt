@@ -91,6 +91,35 @@ class TextShaderBuildTest {
             legacyOf(Fixtures.tunacan, Fixtures.minimap))
     }
 
+    @Test fun `DongwonMinimap's structured extension composes with TunaCan's legacy snippets`() {
+        val legacy = legacyOf(Fixtures.tunacan)
+        val build = build(ShaderClient.V26_3, legacy, Fixtures.minimapExtension, includes = Fixtures.minimapStructuredPack)
+        assertEquals(emptyList(), build.plan.diagnostics.filter { it.level != ShaderDiagnostic.Level.INFO }, "diagnostics")
+        val planned = build.plan.extensions.single()
+        assertEquals(listOf(4, 5, 6, 7, 8), planned.varyings.map { it.location })
+        assertEquals(15, build.plan.ownerLocation, "TunaCan keeps 10-13, glyphOwner takes the highest free location")
+        assertEquals(mapOf(ShaderType.TEXT_VERTEX to false, ShaderType.TEXT_FRAGMENT to false), build.fullEnvironment)
+        val shaders = compose("tunacan-minimap-structured", ShaderClient.V26_3, build, legacy)
+        val vertex = shaders.getValue(ShaderType.TEXT_VERTEX)
+        val fragment = shaders.getValue(ShaderType.TEXT_FRAGMENT)
+        for (type in ShaderType.entries) {
+            val stage = if (type == ShaderType.TEXT_VERTEX) "vertex" else "fragment"
+            for (lines in Fixtures.tunacan.getValue(stage).values) assertContains(shaders.getValue(type), lines.joinToString("\n"))
+        }
+        // No pre-2.0 workarounds: no position rewrite through inverse matrices, no negative fog distances.
+        for (gone in listOf("MM_HOST_GLYPH", "inverse(", "1.0e6")) assertFalse(gone in vertex.substringAfter("#include <dongwon_minimap:vsh_core.glsl>"), gone)
+        assertContains(vertex, "if (glyphOwner == 0 && glyph_claim_1()) glyphOwner = 1;")
+        assertContains(fragment, "    if (glyphOwner == 1) return color;")
+        // Globals and Sampler0 for the minimap are guarded to world variants; GUI keeps only Glyph's own include.
+        val lines = vertex.lines()
+        val include = lines.lastIndexOf("#include <minecraft:globals.glsl>")
+        assertEquals("#if ${TextVariant.WORLD.condition()}", lines[include - 1])
+        assertEquals(2, lines.count { it == "#include <minecraft:globals.glsl>" })
+        assertFalse("globals.glsl" in fragment.substringAfter("#GlyphDeclarations").substringBefore("void main"))
+        // Legacy clients are untouched: the extension targets 26.3 only.
+        assertTrue(build(ShaderClient.V26_2, legacy, Fixtures.minimapExtension).plan.extensions.isEmpty())
+    }
+
     @Test fun `legacy snippets Glyph cannot see keep the FULL environment`() {
         val legacy = legacyOf(Fixtures.minimap)
         val build = build(ShaderClient.V26_3, legacy, includes = ShaderIncludeSource.NONE)

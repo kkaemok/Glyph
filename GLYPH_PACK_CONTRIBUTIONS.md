@@ -13,7 +13,7 @@ PackContributionHandle handle = Glyph.getInstance().packs().register(
         .overlay(new PackOverlayEntry("dongwon_minimap_26_3", PackFormat.of(97), PackFormat.through(97)))
         .claim("assets/minecraft/textures/gui/sprites/hud/example.png")   // only for shared locations
         .contributor(sink -> {
-            sink.add("assets/dongwon_minimap/font/marker.json", markerJson);
+            sink.add("assets/dongwon_minimap/font/markers.json", markerJson);
             sink.add("dongwon_minimap_26_3/assets/dongwon_minimap/shaders/include/vsh_defs.glsl", vshDefs);
         })
         .build());
@@ -86,8 +86,9 @@ Contributed overlays are added to the overlay list; an overlay already declared 
 A plugin that asks operators to add its folder to `merge-other-folders` can register a contribution instead. The
 minimap fixture shows the two produce the same files and overlays (`PackContributionTest`). Do not do both: with the
 default `EXCLUSIVE` policy, the same file from the contribution and the operator folder fails the build, which makes a
-double merge visible instead of silent. Consumer migration (TunaCan, DongwonMinimap) is a separate phase; current
-builds keep working unmodified.
+double merge visible instead of silent. Current consumer builds keep working unmodified. DongwonMinimap's Glyph 2.0
+host registers a contribution and skips it, with a warning, while its folder is still listed in
+`merge-other-folders`; TunaCan is not migrated.
 
 ## CraftEngine final-pack inspection
 

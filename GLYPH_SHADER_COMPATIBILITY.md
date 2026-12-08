@@ -59,6 +59,12 @@ adding Globals to the GUI vertex shader as well. Vertex outputs and fragment
 inputs agree in every variant. Reproduce with `:glyph-core:test` (writes
 `glyph-core/build/composed-shaders`) and `tools/shaders/ReflectVariants.java`.
 
+DongwonMinimap's structured extension composed with TunaCan's legacy snippets
+(`tunacan-minimap-structured`, includes from the minimap's 26.3 overlay) compiles
+in the same six variants for both stages, 12/12, with matching interfaces. The
+minimap adds Globals only to the world and OIT vertex variants; GUI and
+see-through vertex variants get none of its code.
+
 ## Verification and limitations
 
 Regression tests cover feature aggregation/removal, static and relative scaling,

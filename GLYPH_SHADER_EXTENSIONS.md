@@ -104,7 +104,7 @@ world variants untouched, and the reverse is also true.
 | Contributor | Namespace | Prefixes | Varyings | Markers |
 | --- | --- | --- | --- | --- |
 | Glyph | `glyph` | `glyph`, `GLYPH_` | 0–3, `glyphOwner` | HUD layout id in the glyph Y position (not a colour marker) |
-| DongwonMinimap | `dongwon_minimap` | `mm`, `MM_`, `DW_MM_` | 4–8 (legacy) | texture texel `233,17,201` at (0,0)/(15,0); map header digits A,5,C,3 |
+| DongwonMinimap | `dongwon_minimap` | `mm`, `MM_`, `DW_MM_` | 4–8 (structured, pinned; legacy with Glyph before 2.0) | texture signatures `233,17,201` (marker sprite) and `0,217,58` (map header digit A at texel 0,0); world variants only |
 | TunaCan | `tunacan` | `tc`, `TC_` | 10–13 (legacy, Vulkan) | colours R=15 with G 160–167, R=13/14 with (G&224)=160; texture signatures `84,67,80` and `84,67,69` |
 | Shared | – | `dw_`, `DW_` (e.g. `DW_SAMPLER0_DECLARED`) | 14–15 free | – |
 
