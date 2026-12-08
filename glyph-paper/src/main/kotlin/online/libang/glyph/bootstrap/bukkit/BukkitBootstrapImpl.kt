@@ -233,6 +233,9 @@ class BukkitBootstrapImpl : BukkitBootstrap, online.libang.glyph.api.GlyphBootst
             register(it)
         }
         latest = handleLatestVersion()
+        // The built-in minimap; it starts only when minimap.yml enables it (GLYPH_MINIMAP.md).
+        online.libang.glyph.manager.MinimapManagerImpl.platform = online.libang.glyph.bootstrap.bukkit.minimap.PaperMinimapPlatform(
+            this, minecraftVersion == MinecraftVersion.V26_3, isFolia)
         core.start()
         registerListener(object : Listener {
             @EventHandler

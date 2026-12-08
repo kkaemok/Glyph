@@ -23,6 +23,11 @@ dependencies {
 
     compileOnly(shade(fileTree("shaded"))!!)
 
+    // The built-in minimap's passenger guard is a Netty handler; the server provides Netty at runtime.
+    compileOnly("io.netty:netty-transport:4.2.16.Final")
+    // The minimap's terrain and map tests run against fake worlds and need the Paper API classes.
+    testImplementation("io.papermc.paper:paper-api:${property("minecraft_version")}.build.+")
+    testImplementation(libs.bundles.adventure)
     compileOnly("io.lumine:Mythic-Dist:5.13.0")
     compileOnly("io.lumine:MythicLib-dist:1.7.1-SNAPSHOT")
     compileOnly("net.Indyuce:MMOCore-API:1.13.1-SNAPSHOT")
@@ -138,6 +143,36 @@ bukkitPluginYaml {
             children = mapOf(
                 "glyph.shader.status" to true,
                 "glyph.shader.explain" to true
+            )
+        }
+        create("glyph.minimap") {
+            description = "Accesses to minimap command, including other players and diagnostics."
+            default = Permission.Default.OP
+            children = mapOf(
+                "glyph.minimap.command" to true,
+                "glyph.minimap.toggle" to true,
+                "glyph.minimap.zoom" to true,
+                "glyph.minimap.rotate" to true,
+                "glyph.minimap.use" to true,
+                "glyph.minimap.status" to true,
+                "glyph.minimap.repair" to true,
+                "glyph.minimap.waypoint" to true,
+                "glyph.minimap.others" to true,
+                "glyph.minimap.admin" to true
+            )
+        }
+        create("glyph.minimap.player") {
+            description = "Lets a player change their own minimap (/glyph minimap on|off|toggle|zoom|rotate|use|status|repair)."
+            default = Permission.Default.FALSE
+            children = mapOf(
+                "glyph" to true,
+                "glyph.minimap.command" to true,
+                "glyph.minimap.toggle" to true,
+                "glyph.minimap.zoom" to true,
+                "glyph.minimap.rotate" to true,
+                "glyph.minimap.use" to true,
+                "glyph.minimap.status" to true,
+                "glyph.minimap.repair" to true
             )
         }
         create("glyph.popup") {
