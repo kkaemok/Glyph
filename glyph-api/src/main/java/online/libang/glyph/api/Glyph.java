@@ -3,6 +3,7 @@ package online.libang.glyph.api;
 import kr.toxicity.hud.api.BetterHud;
 import kr.toxicity.hud.api.player.HudPlayer;
 import online.libang.glyph.api.effect.PostEffects;
+import online.libang.glyph.api.minimap.GlyphMinimaps;
 import online.libang.glyph.api.pack.GlyphPacks;
 import online.libang.glyph.api.shader.GlyphShaders;
 import org.jetbrains.annotations.NotNull;
@@ -23,4 +24,7 @@ public interface Glyph extends BetterHud {
 
     /** Returns the resource pack contribution registry. */
     @NotNull GlyphPacks packs();
+
+    /** Returns the built-in minimap. */
+    @NotNull GlyphMinimaps minimaps();
 }

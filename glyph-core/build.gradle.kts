@@ -13,7 +13,8 @@ dependencies {
 
 sourceSets.test {
     resources.srcDir(rootProject.file("common-resources"))
-    resources.include("shader/26.3/**", "text.vsh", "text.fsh", "fixtures/**")
+    resources.include("shader/26.3/**", "text.vsh", "text.fsh", "fixtures/**",
+        "minimap/**", "minimap.yml", "default/minimaps/**", "default/assets/minimap/**")
 }
 
 tasks.register<JavaExec>("profileCore") {

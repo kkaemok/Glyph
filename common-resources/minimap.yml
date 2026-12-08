@@ -1,0 +1,60 @@
+# Glyph's built-in minimap (GLYPH_MINIMAP.md). Runs on Paper 26.3 only and is off by default: while disabled it adds
+# nothing to the resource pack and uses no server resources. Appearance and position are set per minimap in the
+# "minimaps" folder, like compasses; this file holds the runtime settings. Changes apply on /glyph reload.
+enabled: false
+
+# Minimap players get unless they chose another one (/glyph minimap use <name>). If no definition has this name,
+# the first one marked "default: true" is used, else the first by name.
+default-minimap: default_minimap
+
+defaults:
+  enabled: true
+  zoom: 0             # 0..3: a map cell covers 2^zoom blocks
+  rotation: north-up  # north-up | player-relative
+
+waypoints:
+  max-per-player: 32
+  # Far waypoints (outside the encodable range) are re-projected after the player moves this far.
+  far-refresh-blocks: 4
+
+terrain:
+  # Ticks between processing batched block changes (placement, breaking, fluids, growth...).
+  refresh-interval-ticks: 20
+  # A changed chunk is recomputed only after this many ticks without further changes.
+  debounce-ticks: 10
+  # Chunk snapshots taken per tick on the main thread (the expensive part runs asynchronously).
+  snapshots-per-tick: 24
+  worker-threads: 2
+  worker-queue: 512
+  # Shared tile cache across all players (one tile = one chunk column, about 1.3 KiB with overhead: the default
+  # 16384 tiles use about 21 MiB of heap). The minimap never loads or generates chunks.
+  max-tiles: 16384
+  # Periodic re-sampling of each viewer's window, staggered across viewers, to pick up changes made without block
+  # events (/fill, WorldEdit, other plugins). Unchanged tiles send nothing. 0 = off (event-driven updates only).
+  revalidate-seconds: 30
+  # The first full map waits for this fraction of window tiles, at most first-map-timeout-ticks.
+  first-map-ready-fraction: 0.9
+  first-map-timeout-ticks: 20
+  disabled-worlds: []
+
+lifecycle:
+  # The minimap is drawn by entities that only the pack's shaders turn into a minimap, so they are created only
+  # after the client has loaded a pack containing those shaders.
+  #   glyph - wait for Glyph's own pack; if no pack is offered during play within no-pack-grace-ticks, assume it was
+  #           applied at configuration (Glyph's default delivery)
+  #   any   - wait for any pack sent during play
+  #   none  - start after start-delay-ticks
+  wait-for-pack: glyph
+  no-pack-grace-ticks: 60
+  pack-timeout-seconds: 120
+  start-delay-ticks: 10
+  # The minimap is re-created once after teleports farther than this (blocks) and after world changes, respawns and
+  # spectator target changes.
+  teleport-respawn-distance: 48
+  # Minimum ticks between two automatic re-creations for one player (coalesced).
+  respawn-cooldown-ticks: 10
+  # Keeps the minimap mounted when something rides the player. Applies to players who join after a change.
+  passenger-guard: true
+  # Per-player ring buffer of lifecycle events for /glyph minimap debug.
+  history-size: 64
+  debug-log: false

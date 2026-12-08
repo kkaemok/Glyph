@@ -116,6 +116,20 @@ object CommandManager : GlyphManager {
             .nullMessage(CommandMessage("glyph.null.icon", Component.text("Unable to find this icon: [icon]")))
             .build()
         )
+        .addSerializer(MinimapName::class.java, ClassSerializer.builder { _, s ->
+            if (s in MinimapManagerImpl.api.definitions()) MinimapName(s) else null
+        }.name("minimap")
+            .suggests { MinimapManagerImpl.api.definitions().toList() }
+            .nullMessage(CommandMessage("glyph.null.minimap", Component.text("Unable to find this minimap: [value]")))
+            .build()
+        )
+        .addSerializer(MinimapIcon::class.java, ClassSerializer.builder { _, s ->
+            online.libang.glyph.api.minimap.MarkerIcon.entries.firstOrNull { it.name.equals(s.replace('-', '_'), true) }?.let(::MinimapIcon)
+        }.name("icon")
+            .suggests { online.libang.glyph.api.minimap.MarkerIcon.entries.map { it.name.lowercase().replace('_', '-') } }
+            .nullMessage(CommandMessage("glyph.null.minimap_icon", Component.text("Unknown minimap icon: [value]")))
+            .build()
+        )
         .silentLog {
             !ConfigManagerImpl.debug()
         }
@@ -541,6 +555,185 @@ object CommandManager : GlyphManager {
                         }
                     }
                     //Pointer remove
+                })
+        }.children("minimap") {
+            it.aliases(arrayOf("map"))
+                .description(CommandMessage("glyph.minimap.description", Component.text("Manages the built-in minimap.")))
+                .permission("glyph.minimap.command")
+                .executes(object : CommandListener {
+                    private val line = library.registerKey(CommandMessage("glyph.minimap.message.line", Component.text("[text]")))
+                    private val not_running = library.registerKey(CommandMessage("glyph.minimap.message.not_running", Component.text("The minimap is not running (see minimap.yml and the startup log).")))
+                    private val no_target = library.registerKey(CommandMessage("glyph.minimap.message.no_target", Component.text("No target player provided.")))
+                    private val no_session = library.registerKey(CommandMessage("glyph.minimap.message.no_session", Component.text("[player] has no minimap session.")))
+                    private val wait = library.registerKey(CommandMessage("glyph.minimap.message.wait", Component.text("Please wait a few seconds.")))
+                    private val lastRepair = HashMap<java.util.UUID, Long>()
+
+                    private fun send(me: BetterCommandSource, text: String) = line.send(me, mapOf("text" to Component.text(text)))
+
+                    /** The command's targets: others with [admin] permission, else the sender; null after a reply. */
+                    private fun targets(me: BetterCommandSource, target: HudPlayerStack?, admin: String): List<HudPlayer>? {
+                        val platform = MinimapManagerImpl.platform
+                        if (platform == null || !platform.running) return null.also { not_running.send(me) }
+                        return when {
+                            target != null && me.hasPermission(admin) -> target.toList()
+                            me is HudPlayer -> listOf(me)
+                            else -> null.also { no_target.send(me) }
+                        }
+                    }
+
+                    private fun each(me: BetterCommandSource, target: HudPlayerStack?, admin: String, action: (HudPlayer, online.libang.glyph.minimap.MinimapPlayer) -> String) {
+                        val players = targets(me, target, admin) ?: return
+                        players.forEachIndexed { i, p ->
+                            val session = MinimapManagerImpl.platform?.player(p)
+                            if (i < 6) {
+                                if (session == null) no_session.send(me, mapOf("player" to Component.text(p.name())))
+                                else send(me, (if (players.size > 1 || p !== me) "${p.name()}: " else "") + action(p, session))
+                            } else if (session != null) action(p, session)
+                        }
+                    }
+
+                    //Minimap on
+                    @Command
+                    @Description(key = "glyph.minimap.on.description", defaultValue = "Shows the minimap.")
+                    @Permission("glyph.minimap.toggle")
+                    fun on(@Source me: BetterCommandSource, @Option target: HudPlayerStack?) =
+                        each(me, target, "glyph.minimap.others") { _, s -> s.enabled = true; "minimap on" }
+
+                    //Minimap off
+                    @Command
+                    @Description(key = "glyph.minimap.off.description", defaultValue = "Hides the minimap.")
+                    @Permission("glyph.minimap.toggle")
+                    fun off(@Source me: BetterCommandSource, @Option target: HudPlayerStack?) =
+                        each(me, target, "glyph.minimap.others") { _, s -> s.enabled = false; "minimap off" }
+
+                    //Minimap toggle
+                    @Command
+                    @Description(key = "glyph.minimap.toggle.description", defaultValue = "Shows or hides the minimap.")
+                    @Permission("glyph.minimap.toggle")
+                    fun toggle(@Source me: BetterCommandSource, @Option target: HudPlayerStack?) =
+                        each(me, target, "glyph.minimap.others") { _, s -> s.enabled = !s.enabled; "minimap ${if (s.enabled) "on" else "off"}" }
+
+                    //Minimap zoom
+                    @Command
+                    @Description(key = "glyph.minimap.zoom.description", defaultValue = "Sets the zoom: 0..3, in or out.")
+                    @Permission("glyph.minimap.zoom")
+                    fun zoom(@Source me: BetterCommandSource, level: String, @Option target: HudPlayerStack?) =
+                        each(me, target, "glyph.minimap.others") { _, s ->
+                            s.zoom = when (level.lowercase()) {
+                                "out", "+" -> s.zoom + 1
+                                "in", "-" -> s.zoom - 1
+                                else -> level.toIntOrNull() ?: s.zoom
+                            }.coerceIn(0, online.libang.glyph.minimap.MapCodec.MAX_SCALE_EXP)
+                            "zoom ${s.zoom} (1 cell = ${1 shl s.zoom} blocks)"
+                        }
+
+                    //Minimap rotate
+                    @Command
+                    @Description(key = "glyph.minimap.rotate.description", defaultValue = "Sets the rotation: north-up, player-relative or toggle.")
+                    @Permission("glyph.minimap.rotate")
+                    fun rotate(@Source me: BetterCommandSource, mode: String, @Option target: HudPlayerStack?) =
+                        each(me, target, "glyph.minimap.others") { _, s ->
+                            s.rotating = when (mode.lowercase()) {
+                                "north-up", "north", "off" -> false
+                                "player-relative", "player", "on" -> true
+                                else -> !s.rotating
+                            }
+                            if (s.rotating) "the minimap turns with the player" else "the minimap is north-up"
+                        }
+
+                    //Minimap use
+                    @Command
+                    @Description(key = "glyph.minimap.use.description", defaultValue = "Switches to another minimap definition.")
+                    @Permission("glyph.minimap.use")
+                    fun use(@Source me: BetterCommandSource, minimap: MinimapName, @Option target: HudPlayerStack?) =
+                        each(me, target, "glyph.minimap.others") { _, s -> s.definition = minimap.name; "minimap ${minimap.name}" }
+
+                    //Minimap status
+                    @Command
+                    @Description(key = "glyph.minimap.status.description", defaultValue = "Shows the minimap's state.")
+                    @Permission("glyph.minimap.status")
+                    fun status(@Source me: BetterCommandSource, @Option target: HudPlayerStack?) {
+                        if (target == null && me !is HudPlayer) {
+                            send(me, "Minimap: ${if (MinimapManagerImpl.api.available()) "running" else "not running"}, definitions " +
+                                MinimapManagerImpl.api.definitions().joinToString().ifEmpty { "none" } + ", shader extension " + MinimapManagerImpl.shaderStatus())
+                            return
+                        }
+                        each(me, target, "glyph.minimap.others") { _, s -> s.status() }
+                    }
+
+                    //Minimap repair
+                    @Command
+                    @Description(key = "glyph.minimap.repair.description", defaultValue = "Re-creates the minimap, for example after F3+T.")
+                    @Permission("glyph.minimap.repair")
+                    fun repair(@Source me: BetterCommandSource, @Option target: HudPlayerStack?) {
+                        val admin = target != null && me.hasPermission("glyph.minimap.others")
+                        if (!admin && me is HudPlayer) {
+                            val now = System.currentTimeMillis()
+                            if (now - (lastRepair[me.uuid()] ?: 0L) < 5000L) return wait.send(me)
+                            lastRepair[me.uuid()] = now
+                        }
+                        each(me, target, "glyph.minimap.others") { p, s ->
+                            if (s.repair(if (p === me) "player" else "command")) "minimap re-created" else "not shown: ${s.status()}"
+                        }
+                    }
+
+                    //Minimap waypoint
+                    @Command
+                    @Description(key = "glyph.minimap.waypoint.description", defaultValue = "Adds a personal waypoint (key glyph:<name>).")
+                    @Permission("glyph.minimap.waypoint")
+                    fun waypoint(@Source me: BetterCommandSource, players: HudPlayerStack, name: String, world: WorldWrapper, vector: Vec3, @Option icon: MinimapIcon?) {
+                        val platform = MinimapManagerImpl.platform?.takeIf { p -> p.running } ?: return not_running.send(me)
+                        val worldId = platform.worldId(world.name) ?: return send(me, "World ${world.name} is not loaded")
+                        val key = runCatching { net.kyori.adventure.key.Key.key("glyph", name.lowercase()) }.getOrNull() ?: return send(me, "Invalid waypoint name: $name")
+                        val waypoint = online.libang.glyph.api.minimap.Waypoint(key, worldId, vector.x, vector.z, icon?.icon ?: online.libang.glyph.api.minimap.MarkerIcon.POINT)
+                        var added = 0
+                        players.forEach { p -> platform.player(p)?.let { s -> s.putWaypoint(waypoint); added++ } }
+                        send(me, "Waypoint ${key.value()} added for $added player(s)")
+                    }
+
+                    //Minimap unwaypoint
+                    @Command
+                    @Description(key = "glyph.minimap.unwaypoint.description", defaultValue = "Removes a personal waypoint added by command, or all of them with *.")
+                    @Permission("glyph.minimap.waypoint")
+                    fun unwaypoint(@Source me: BetterCommandSource, players: HudPlayerStack, name: String) {
+                        val platform = MinimapManagerImpl.platform?.takeIf { p -> p.running } ?: return not_running.send(me)
+                        var removed = 0
+                        players.forEach { p ->
+                            val s = platform.player(p) ?: return@forEach
+                            if (name == "*") { s.clearWaypoints("glyph"); removed++ }
+                            else runCatching { net.kyori.adventure.key.Key.key("glyph", name.lowercase()) }.getOrNull()?.let { k -> if (s.removeWaypoint(k)) removed++ }
+                        }
+                        send(me, "Removed from $removed player(s)")
+                    }
+
+                    //Minimap stats
+                    @Command
+                    @Description(key = "glyph.minimap.stats.description", defaultValue = "Shows terrain cache and network counters.")
+                    @Permission("glyph.minimap.admin")
+                    fun stats(@Source me: BetterCommandSource) {
+                        val platform = MinimapManagerImpl.platform ?: return not_running.send(me)
+                        platform.stats().forEach { l -> send(me, l) }
+                    }
+
+                    //Minimap debug
+                    @Command
+                    @Description(key = "glyph.minimap.debug.description", defaultValue = "Shows a player's minimap lifecycle events.")
+                    @Permission("glyph.minimap.admin")
+                    fun debug(@Source me: BetterCommandSource, players: HudPlayerStack, @Option lines: String?) {
+                        val platform = MinimapManagerImpl.platform ?: return not_running.send(me)
+                        players.take(4).forEach { p -> platform.debug(p, lines?.toIntOrNull() ?: 20).forEach { l -> send(me, l) } }
+                    }
+
+                    //Minimap bench
+                    @Command
+                    @Description(key = "glyph.minimap.bench.description", defaultValue = "Runs the synthetic multi-viewer benchmark: viewers seconds radius zoom.")
+                    @Permission("glyph.minimap.admin")
+                    fun bench(@Source me: BetterCommandSource, @Option viewers: String?, @Option seconds: String?, @Option radius: String?, @Option zoom: String?) {
+                        val platform = MinimapManagerImpl.platform ?: return not_running.send(me)
+                        val world = (me as? HudPlayer)?.world()?.name
+                        if (!platform.bench(viewers?.toIntOrNull() ?: 25, seconds?.toIntOrNull() ?: 30, radius?.toIntOrNull() ?: 256,
+                                zoom?.toIntOrNull() ?: 0, world) { l -> send(me, l) }) not_running.send(me)
+                    }
                 })
         }.children("shader") {
             it.description(CommandMessage("glyph.shader.description", Component.text("Inspects composed core text shaders.")))

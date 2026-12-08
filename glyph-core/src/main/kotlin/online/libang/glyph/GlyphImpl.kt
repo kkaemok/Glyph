@@ -53,6 +53,7 @@ class GlyphImpl(val bootstrap: GlyphBootstrap) : Glyph {
             HudManagerImpl,
             PopupManagerImpl,
             CompassManagerImpl,
+            MinimapManagerImpl,
 
             ShaderManagerImpl,
             PlayerManagerImpl,
@@ -203,6 +204,7 @@ class GlyphImpl(val bootstrap: GlyphBootstrap) : Glyph {
     override fun shaders(): online.libang.glyph.api.shader.GlyphShaders = ShaderManagerImpl.shaders
 
     override fun packs(): online.libang.glyph.api.pack.GlyphPacks = PackGenerator.contributions
+    override fun minimaps(): online.libang.glyph.api.minimap.GlyphMinimaps = MinimapManagerImpl.api
     override fun getCompassManager(): CompassManager = CompassManagerImpl
     override fun getConfigManager(): ConfigManager = ConfigManagerImpl
     override fun getPlayerManager(): PlayerManager = PlayerManagerImpl

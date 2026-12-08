@@ -1,0 +1,28 @@
+# A minimap definition, like a compass definition. Up to 16 minimaps; players switch with /glyph minimap use <name>.
+# Sizes and margins are fractions of the screen height.
+default_minimap:
+  default: true
+  size: 0.26
+  position:
+    anchor: top-right   # top-right | top-left | bottom-right | bottom-left
+    margin-x: 0.025
+    margin-y: 0.025
+  shape: square         # square | circle
+  # Cells (map pixels) from the centre to the edge. 44 keeps the corners inside the 128-cell window when the map
+  # rotates with the player; up to 63 is allowed for north-up maps.
+  radius-cells: 44
+  border:
+    width-px: 2
+    color: '#0D0D10'
+  background-color: '#1A1A1F'   # outside the server's terrain window
+  unloaded-color: '#292930'     # cells whose chunk has not been sampled yet
+  # Marker icon size as a fraction of the minimap side.
+  marker-size: 0.08
+  # 128x128 marker sheet in the assets folder: one row per icon id, eight 16x16 variants per row; the top row of
+  # every sprite is overwritten with data. Omit for the built-in markers (assets/minimap/markers.png is a copy).
+  # markers: minimap/markers.png
+  player-marker:
+    style: arrow        # arrow | dot | none
+    color: '#FFFFFF'
+    outline-color: '#000000'
+    size: 0.07
