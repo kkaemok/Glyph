@@ -7,20 +7,11 @@
 #moj_import <sample_lightmap.glsl>
 #endif
 
-#if SHADER_VERSION >= 2
 #moj_import <dynamictransforms.glsl>
 #moj_import <projection.glsl>
 #moj_import <globals.glsl>
 out float sphericalVertexDistance;
 out float cylindricalVertexDistance;
-#else
-uniform mat4 ProjMat;
-uniform mat4 ModelViewMat;
-uniform int FogShape;
-out float vertexDistance;
-uniform vec2 ScreenSize;
-uniform float GameTime;
-#endif
 
 in vec3 Position;
 in vec4 Color;
@@ -47,24 +38,6 @@ bool range(vec2 t, vec2 m1, vec2 m2) {
 
 bool range(vec3 t, vec3 m1, vec3 m2) {
     return range(t.x, m1.x, m2.x) && range(t.y, m1.y, m2.y) && range(t.z, m1.z, m2.z);
-}
-
-bool checkElement(float z) {
-    if (z == 0) return true; //<=1.20.4 vanilla
-    else if (z == 1000) return true; //>=1.20.5 vanilla
-    else if (z == -90) return true; //<=1.20.4 forge
-    else if (z == 2800) return true; //neoforge
-    return false;
-}
-
-float fogDistance(vec3 pos, int shape) {
-    if (shape == 0) {
-        return length(pos);
-    } else {
-        float distXZ = length(pos.xz);
-        float distY = abs(pos.y);
-        return max(distXZ, distY);
-    }
 }
 
 #GlyphDeclarations
@@ -99,11 +72,7 @@ void main() {
                 #CreateLayout
             }
 
-#if SHADER_VERSION < 1
-            vertexColor = (checkElement(pos.z) && !outline) ? vec4(0) : Color * vec4(1, 1, 1, opacity);
-#else
             vertexColor = Color * vec4(1, 1, 1, opacity);
-#endif
 
             //Wave
             if ((property & 1) > 0) {
@@ -153,13 +122,9 @@ void main() {
 
     #GenerateOtherMainMethod
 
-#if SHADER_VERSION >= 2
-    #if !defined(IS_GUI) && !defined(IS_SEE_THROUGH)
+#if !defined(IS_GUI) && !defined(IS_SEE_THROUGH)
     sphericalVertexDistance = fog_spherical_distance(pos);
     cylindricalVertexDistance = fog_cylindrical_distance(pos);
-    #endif
-#else
-    vertexDistance = fogDistance(pos, FogShape);
 #endif
 
     texCoord0 = UV0;

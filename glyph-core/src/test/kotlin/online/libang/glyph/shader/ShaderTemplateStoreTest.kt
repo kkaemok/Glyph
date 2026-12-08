@@ -70,12 +70,14 @@ class ShaderTemplateStoreTest {
         }
     }
 
-    @Test fun `pre-2_0 stock templates upgrade to the anchored templates on every client`() {
+    @Test fun `earlier stock templates upgrade to the current templates on every client`() {
         val cases = listOf(
             Triple("fixtures/shader/26.3/text-v5.vsh", "shader/26.3/text.vsh", ShaderTemplateStore.previous263VertexHashes),
             Triple("fixtures/shader/26.3/text-v5.fsh", "shader/26.3/text.fsh", ShaderTemplateStore.previous263FragmentHashes),
             Triple("fixtures/shader/legacy-v2/text.vsh", "text.vsh", ShaderTemplateStore.previousLegacyHashes.getValue("text.vsh")),
             Triple("fixtures/shader/legacy-v2/text.fsh", "text.fsh", ShaderTemplateStore.previousLegacyHashes.getValue("text.fsh")),
+            Triple("fixtures/shader/legacy-v3/text.vsh", "text.vsh", ShaderTemplateStore.previousLegacyHashes.getValue("text.vsh")),
+            Triple("fixtures/shader/legacy-v3/text.fsh", "text.fsh", ShaderTemplateStore.previousLegacyHashes.getValue("text.fsh")),
         )
         for ((old, current, hashes) in cases) {
             val bundled = resource(current)
@@ -83,8 +85,17 @@ class ShaderTemplateStoreTest {
             val path = directory.resolve(current.substringAfterLast('/'))
             Files.writeString(path, resource(old).replace("\r\n", "\n").replace("\n", "\r\n"))
             assertEquals(bundled.lines(), ShaderTemplateStore.read(path, bundled, hashes), old)
-            Files.writeString(path, resource(old) + "// customised\n")
-            assertFalse("#GlyphDeclarations" in ShaderTemplateStore.read(path, bundled, hashes).joinToString("\n"), "$old custom")
+            val custom = resource(old) + "// customised\n"
+            Files.writeString(path, custom)
+            assertEquals(custom.lines(), ShaderTemplateStore.read(path, bundled, hashes), "$old custom")
+        }
+    }
+
+    @Test fun `stock legacy templates have no pre-26 compatibility branches`() {
+        for (name in listOf("text.vsh", "text.fsh")) {
+            val bundled = resource(name)
+            for (gone in listOf("SHADER_VERSION", "checkElement", "fogDistance", "vertexDistance", "linear_fog"))
+                assertFalse(gone in bundled, "$name still contains $gone")
         }
     }
 }

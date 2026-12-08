@@ -11,11 +11,13 @@ internal object ShaderTemplateStore {
         "text.vsh" to setOf(
             "640aae0ee5abf8c95da008131d3e0e3b720421cd5cd7d86a02739082640a4eef",
             "4e3a57fae3aa8947132e20dfb9ecf556fc9848faf97b3666af237feeae246c92",
-            "613837b5513c1688cf8541fb490e9f174ab84c135b74a905158af3ea037bfc3c"
+            "613837b5513c1688cf8541fb490e9f174ab84c135b74a905158af3ea037bfc3c",
+            "1d37a05110dafdbb9baf0c6fa58c708d6cccf020207db23393f0f6de8ec41502" // 2.0 anchors, before dead-branch removal
         ),
         "text.fsh" to setOf(
             "89f68e7337d617aeb71a8a2ff6486fb5deb2dfe4f359f16bbb147767768c6b4d",
-            "0341f30fe651ca08afdc8393c158d05cfbcea606fe161f320f5e1582fc30af48"
+            "0341f30fe651ca08afdc8393c158d05cfbcea606fe161f320f5e1582fc30af48",
+            "0d9e893614a573db434ca2922c6d22c361ea97893b3661f5f39b98ebd5c68538" // 2.0 anchors, before dead-branch removal
         )
     )
 
