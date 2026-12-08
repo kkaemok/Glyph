@@ -103,6 +103,9 @@ object ConfigManagerImpl : GlyphManager, ConfigManager {
     var mergeWithExternalResources = false
         private set
 
+    var inspectExternalPack = true
+        private set
+
     override fun start() {
         preReload()
     }
@@ -217,6 +220,7 @@ object ConfigManagerImpl : GlyphManager, ConfigManager {
             removeDefaultHotbar = yaml.getAsBoolean("remove-default-hotbar", false)
             disableLegacyOffset = yaml.getAsBoolean("disable-legacy-offset", false)
             mergeWithExternalResources = yaml.getAsBoolean("merge-with-external-resources", true)
+            inspectExternalPack = yaml.getAsBoolean("inspect-external-pack", true)
         }.handleFailure {
             "Unable to load config.yml"
         }

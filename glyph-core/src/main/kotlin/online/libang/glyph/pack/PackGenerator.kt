@@ -21,6 +21,11 @@ object PackGenerator {
     var lastContributionDiagnostics: List<PackDiagnostic> = emptyList()
         private set
 
+    /** Composed core shaders of the last successful build, the reference for [ExternalPackInspection]. */
+    @Volatile
+    var lastGlyphShaders: Map<String, ByteArray> = emptyMap()
+        private set
+
     internal fun generate(info: ReloadInfo): CompiledPack {
         val sender = info.sender
         val resourcePack = runCatching {
@@ -59,8 +64,7 @@ object PackGenerator {
             val compiler = CompiledPack.Builder()
             val snapshot = synchronized(tasks) { tasks.values.flatMap { it.toList() } }
             for ((origin, task) in snapshot) compiler.add(task.path, task(), origin, task.policy)
-            compiler.build()
-
+            compiler.build().also { lastGlyphShaders = ExternalPackInspection.glyphShaders(it.files) }
         }.getOrElse {
             it.handle(sender, "Unable to make a resource pack.")
             synchronized(tasks) { tasks.clear() }

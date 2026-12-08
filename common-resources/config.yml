@@ -40,3 +40,6 @@ minecraft-jar-version: bukkit #1.21, 1.20.4, etc.
 remove-default-hotbar: false
 disable-legacy-offset: true
 merge-with-external-resources: true
+#Read-only check of CraftEngine's final pack after it merges Glyph: logs a warning if Glyph's core shaders or
+#overlay declarations were replaced or dropped. It never modifies CraftEngine's pack.
+inspect-external-pack: true

@@ -10,12 +10,15 @@ import online.libang.glyph.bootstrap.bukkit.BukkitBootstrapImpl
 import online.libang.glyph.bootstrap.bukkit.compatibility.Compatibility
 import online.libang.glyph.bootstrap.bukkit.util.registerListener
 import online.libang.glyph.manager.ConfigManagerImpl
+import online.libang.glyph.pack.ExternalPackInspection
+import online.libang.glyph.pack.PackGenerator
 import online.libang.glyph.util.BOOTSTRAP
 import online.libang.glyph.util.PLUGIN
 import online.libang.glyph.util.handle
 import online.libang.glyph.util.info
 import online.libang.glyph.util.warn
 import net.momirealms.craftengine.bukkit.api.event.AsyncResourcePackCacheEvent
+import net.momirealms.craftengine.bukkit.api.event.AsyncResourcePackGenerateEvent
 import org.bukkit.event.EventHandler
 import org.bukkit.event.Listener
 
@@ -50,6 +53,21 @@ class CraftEngineCompatibility : Compatibility {
                     is ReloadState.Failure -> {
                         result.throwable.handle("Unable to merge with CraftEngine.")
                     }
+                }
+            }
+
+            /** Read-only: reports whether Glyph's shaders and overlays survived CraftEngine's merge. */
+            @EventHandler
+            fun AsyncResourcePackGenerateEvent.inspect() {
+                if (!ConfigManagerImpl.mergeWithExternalResources || !ConfigManagerImpl.inspectExternalPack) return
+                val expected = PackGenerator.lastGlyphShaders
+                if (expected.isEmpty()) return
+                val zip = zipFilePath().toFile()
+                val pack = if (zip.isFile) zip else resourcePackFolder().toFile()
+                val findings = ExternalPackInspection.inspect(pack, expected, ExternalPackInspection.glyphOverlays())
+                findings.forEach {
+                    val line = "CraftEngine final pack: ${it.message}"
+                    if (it.level == ExternalPackInspection.Finding.Level.WARNING) warn(line) else info(line)
                 }
             }
         })
