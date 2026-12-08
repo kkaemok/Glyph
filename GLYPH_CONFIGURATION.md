@@ -130,8 +130,23 @@ option and let CraftEngine distribute the final pack. Disable Glyph self-hosting
 when CraftEngine owns distribution. As in BetterHud, the async cache event reloads
 Glyph and adds the returned build ZIP or directory directly to CraftEngine's
 external input set. CraftEngine owns the combined pack's merge behavior and
-collision diagnostics. Glyph performs no cross-pack inspection, texture-owner
-selection or input filtering. See [CraftEngine integration](GLYPH_PACK_COMPATIBILITY.md).
+collision diagnostics. Glyph performs no texture-owner selection or input
+filtering. See [CraftEngine integration](GLYPH_PACK_COMPATIBILITY.md).
+
+```yaml
+inspect-external-pack: true   # config.yml; read-only check of CraftEngine's final pack
+```
+
+When enabled, Glyph reads CraftEngine's final pack after it is generated and logs
+a warning if Glyph's core shaders were replaced or dropped, or if its overlays
+are no longer declared. It never changes the pack. Existing `config.yml` files
+need no change: a missing key means `true`.
+
+`merge-other-folders` is unchanged. Merged folders no longer replace the
+generated pack description (Glyph's description is kept; format ranges are
+still intersected and overlays added). Plugins can contribute files through the
+[pack contribution API](GLYPH_PACK_CONTRIBUTIONS.md) instead of asking operators
+to list their folder; do not use both for the same files.
 
 CustomNameplates and TAB retain their own namespaces/fonts. Test their bitmap
 fonts and offsets with Glyph using the matrix in GLYPH_PERFORMANCE.md. External

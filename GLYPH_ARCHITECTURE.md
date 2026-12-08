@@ -53,6 +53,13 @@ both contribute to the hash. Identical collisions can coalesce; conflicting
 font/shader/post-effect assets require an actionable diagnostic. Output caches
 must verify the actual output and only commit after a successful write.
 
+Plugins add files through `online.libang.glyph.api.pack`: a contribution declares
+namespaces, overlays and claimed paths, and the registry rejects overlaps at
+registration. During the build, contributors run after `merge-other-folders`, in
+key order. Each file is checked against its owner's declaration and carries a
+policy (`EXCLUSIVE` or `IDENTICAL_OK`) that the compiler enforces. Glyph keeps
+`pack.mcmeta`, its description and the core shaders. See GLYPH_PACK_CONTRIBUTIONS.md.
+
 Dynamic assets must be precompiled into fonts. Bounded selectors prevent an
 untrusted or changing identifier from causing runtime pack generation. Names
 and fallbacks are resolved against the compiled candidate set.

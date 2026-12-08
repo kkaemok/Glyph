@@ -9,6 +9,7 @@ Stop the server and retain your existing BetterHud files. Install Glyph in place
 - Java 25 and Paper 26.x are required. Spigot, Fabric and 1.21.x adapters are removed initially.
 - Regenerate/reapply the pack. The 26.3 shader templates live in `Glyph/shaders/26.3`; old custom shaders are not automatically converted to ShaderC/OIT. Older 26.x templates remain under `Glyph/shaders`.
 - Glyph 2.0 adds four anchors (`#GlyphDeclarations`, `#GlyphVertexBegin`, `#GlyphVertexEnd`, `#GlyphFragmentShade`) to the stock templates; unmodified templates upgrade automatically. Customised templates keep working but skip structured shader extensions until the anchors are added (GLYPH_SHADER_EXTENSIONS.md).
+- Glyph 2.0 keeps its own `pack.mcmeta` description when `merge-other-folders` merges a pack that has one (1.x used the merged pack's description). Format ranges and overlays merge as before. Plugins can register files through the pack contribution API instead (GLYPH_PACK_CONTRIBUTIONS.md).
 - Different files at the same pack path now fail with both origins. Identical files coalesce. Resolve fonts/shaders/post-effects explicitly.
 - `enable-protection: true` is rejected: invalid ZIP metadata conflicts with deterministic output. Disable it before reload.
 - ZIP/folder outputs repair missing/changed files. `clear-build-folder: true` removes files absent from the compiled pack in the configured folder. Use a dedicated generated-pack directory.

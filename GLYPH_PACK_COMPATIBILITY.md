@@ -19,6 +19,14 @@ and the reload warning adapted to Glyph. Keep `merge-with-external-resources`
 enabled, regenerate CraftEngine's pack, and check for `Successfully merged with
 CraftEngine.`. CraftEngine's collision diagnostics are handled by CraftEngine.
 
+Since Glyph 2.0, an optional read-only check runs after CraftEngine generates its
+final pack (`AsyncResourcePackGenerateEvent`, `inspect-external-pack: true` by
+default). It logs whether Glyph's composed core shaders and overlay declarations
+survived the merge and names foreign core shaders with the same names. It does not
+filter, modify or remove anything, and it does not reintroduce the removed
+inspector or registration layer. See
+[pack contributions](GLYPH_PACK_CONTRIBUTIONS.md#craftengine-final-pack-inspection).
+
 Glyph's generated pack still includes the Minecraft 26.3 shader overlays and
 the minor-format metadata fix. Its own pack compiler remains separate from
 CraftEngine's merging of external packs. CustomNameplates and dialogue source
