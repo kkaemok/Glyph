@@ -40,8 +40,10 @@ layout(location = 3) out vec2 texCoord0;
 
 bool range(float value, float low, float high) { return value >= low && value <= high; }
 bool range(vec3 value, vec3 low, vec3 high) { return all(greaterThanEqual(value, low)) && all(lessThanEqual(value, high)); }
+#GlyphDeclarations
 #GenerateOtherDefinedMethod
 void main() {
+    #GlyphVertexBegin
     vec3 pos = Position;
     bool glyph = false;
     vec2 ui = ceil(2 / vec2(ProjMat[0][0], -ProjMat[1][1]));
@@ -133,4 +135,5 @@ void main() {
     #GenerateOtherMainMethod
     texCoord0 = UV0;
     gl_Position = ProjMat * ModelViewMat * vec4(pos, 1.0);
+    #GlyphVertexEnd
 }

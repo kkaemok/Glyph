@@ -67,9 +67,11 @@ float fogDistance(vec3 pos, int shape) {
     }
 }
 
+#GlyphDeclarations
 #GenerateOtherDefinedMethod
 
 void main() {
+    #GlyphVertexBegin
     vec3 pos = Position;
     vec2 ui = ceil(2 / vec2(ProjMat[0][0], -ProjMat[1][1]));
     vec2 uiScreen = ui / ScreenSize;
@@ -162,4 +164,5 @@ void main() {
 
     texCoord0 = UV0;
     gl_Position = ProjMat * ModelViewMat * vec4(pos, 1.0);
+    #GlyphVertexEnd
 }

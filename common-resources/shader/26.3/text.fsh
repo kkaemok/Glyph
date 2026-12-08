@@ -23,6 +23,7 @@ layout(location = 3) in vec2 texCoord0;
 layout(location = 0) out vec4 fragColor;
 #endif
 
+#GlyphDeclarations
 #GenerateOtherDefinedMethod
 
 vec4 calculateFinalColor(vec4 color) {
@@ -53,6 +54,7 @@ void main() {
 
     vec4 color = texColor * vertexColor * ColorModulator;
 
+    #GlyphFragmentShade
     #GenerateOtherMainMethod
     if (color.a < 0.1) {
         discard;

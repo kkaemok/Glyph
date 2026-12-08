@@ -19,10 +19,16 @@ internal object ShaderTemplateStore {
         )
     )
 
-    // Stock 26.3 vertex templates from e05fdd0a and 3909c168, normalized to LF.
+    // Stock 26.3 vertex templates from e05fdd0a, 3909c168 and bc5ff67 (before the 2.0 anchors), normalized to LF.
     internal val previous263VertexHashes = setOf(
         "995d6480e754f71b7286523f52a88d9e51715285a0e150f90acd2c870f7066bc",
-        "78b45e29afc8d8eeb7844f4499d7803ea7208346710c59e12284c05382157202"
+        "78b45e29afc8d8eeb7844f4499d7803ea7208346710c59e12284c05382157202",
+        "7f908a27a0ac44f5748d52f33596d4dd2399b8cc6e519c597dd3a1fe8e87904d"
+    )
+
+    // Stock 26.3 fragment template before the 2.0 anchors.
+    internal val previous263FragmentHashes = setOf(
+        "1161631841583cc9987008f33ae6277598390d6995b07a9f308ae58ec698a9b7"
     )
 
     fun read(path: Path, bundled: String, previousHashes: Set<String> = emptySet()): List<String> {

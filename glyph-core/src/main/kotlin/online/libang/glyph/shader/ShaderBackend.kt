@@ -27,5 +27,5 @@ object Shader26LegacyBackend : ShaderBackend {
 object Shader263Backend : ShaderBackend {
     override val shaderVersion = 4
     override fun lines(type: ShaderType): List<String> = templateLines(type, "shaders/26.3", "shader/26.3/",
-        if (type == ShaderType.TEXT_VERTEX) ShaderTemplateStore.previous263VertexHashes else emptySet())
+        if (type == ShaderType.TEXT_VERTEX) ShaderTemplateStore.previous263VertexHashes else ShaderTemplateStore.previous263FragmentHashes)
 }

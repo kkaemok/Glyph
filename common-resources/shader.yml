@@ -1,2 +1,6 @@
 bar-color: yellow
 disable-level-text: false
+# How legacy addTagSupplier snippets are treated on 26.3 clients.
+# auto: keep the full Globals environment only for snippets that use Globals without declaring it.
+# full: always give legacy snippets the full environment (Glyph 1.x behaviour).
+legacy-extension-environment: auto
