@@ -131,13 +131,17 @@ data class PackMeta(
         @SerializedName("min_format") val minFormat: VersionFormat?,
         @SerializedName("max_format") val maxFormat: VersionFormat?
     ) {
+        /**
+         * Merges a sub-pack into this pack. The format range is the intersection; the description stays this pack's,
+         * because Glyph owns the generated pack.mcmeta and merged folders must not rename it.
+         */
         operator fun plus(other: Pack): Pack {
             val lower = lowerBound() max other.lowerBound()
             val upper = upperBound() min other.upperBound()
             require(lower <= upper) { "Resource pack format ranges do not overlap: $lower .. $upper" }
             return Pack(
                 max(packFormat, other.packFormat),
-                other.description,
+                description,
                 VersionRange(lower.major, upper.major),
                 lower,
                 upper

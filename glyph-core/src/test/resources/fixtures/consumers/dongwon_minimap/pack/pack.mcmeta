@@ -1,0 +1,12 @@
+{
+  "pack": {
+    "description": "Dongwon minimap shaders and marker font",
+    "min_format": [84, 0],
+    "max_format": [97, 2147483647]
+  },
+  "overlays": {
+    "entries": [
+      { "directory": "dongwon_minimap_26_3", "min_format": [97, 0], "max_format": [97, 2147483647] }
+    ]
+  }
+}

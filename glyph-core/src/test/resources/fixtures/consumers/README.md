@@ -7,4 +7,4 @@ Do not edit them here; refresh them from the source projects.
 | Fixture | Source | Revision |
 | --- | --- | --- |
 | `tunacan/*.glsl` | TunaCan `src/main/resources/portrait-shader/` (registered by `RheaBetterHudPortraitBridge`) | `c6118de` |
-| `dongwon_minimap/pack/` | DongwonMinimap `pack/` (include files; registered lines are in `GlyphHook.kt`) | `da4e1f5` |
+| `dongwon_minimap/pack/` | DongwonMinimap `pack/` (include files and `pack.mcmeta`; registered lines are in `GlyphHook.kt`) | `da4e1f5` |

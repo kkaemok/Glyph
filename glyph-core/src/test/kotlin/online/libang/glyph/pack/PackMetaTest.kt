@@ -65,4 +65,14 @@ class PackMetaTest {
         val future = PackMeta.from("""{"pack":{"description":"future","min_format":98,"max_format":98}}""".toByteArray())
         assertFailsWith<IllegalArgumentException> { PackMeta.default + future }
     }
+
+    @Test fun `merged folders keep Glyph's description and add their overlays`() {
+        val minimap = PackMeta.from(javaClass.getResourceAsStream("/fixtures/consumers/dongwon_minimap/pack/pack.mcmeta")!!.readBytes())
+        val merged = PackMeta.from((PackMeta.default + minimap).toByteArray())
+        assertEquals(PackMeta.default.pack.description, merged.pack.description)
+        assertEquals(PackMeta.VersionFormat(84), merged.pack.minFormat)
+        assertEquals(PackMeta.VersionFormat(97, Int.MAX_VALUE), merged.pack.maxFormat)
+        assertEquals(listOf("glyph_26_1", "glyph_26_2", "dongwon_minimap_26_3", "glyph_26_3").sorted(),
+            merged.overlays!!.entries.map { it.directory }.sorted())
+    }
 }
