@@ -124,7 +124,8 @@ load. Server simulation cannot verify client shader correctness.
 
 ## Manual integration matrix
 
-On each supported Paper 26.1.x/26.2/26.3 and Folia equivalent, verify join,
+On Paper and Leaf 26.3.x (and 26.1.x/26.2 where still deployed; untested since
+2.0), verify join,
 quit, reconnect, reload, HUD toggle, popup expiry, compass, force-update,
 dimension change and teleport while tasks run. Check vanilla Wither/Dragon bars,
 TAB bars, multiple plugin bars, changing names/colors/progress and bar removal.
@@ -198,7 +199,7 @@ not a visual compatibility certificate.
 
 ## Validation still required
 
-No live Paper/Folia server with clients, Velocity network, CraftEngine,
+No live Paper/Leaf server with clients, Velocity network, CraftEngine,
 CustomNameplates or TAB was available in this task. The matrix above remains
 unexecuted. Production packet/allocation measurements at 1/20/100+ players,
 conversion benchmarks, reconnect/disable restoration and server switches must be

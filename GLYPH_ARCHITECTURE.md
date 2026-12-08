@@ -13,7 +13,10 @@ bossbar interception remain the foundation. MIT attribution stays intact.
 - `glyph-paper-api`: Paper-facing integration contracts; no NMS in public API.
 - `glyph-velocity`: network/proxy transport and existing transition behavior.
 - `glyph-velocity-api`: proxy integration contracts.
-- `nms`: version adapters built with paperweight-userdev and Mojang names.
+- `glyph-nms`: one server adapter built with paperweight-userdev against 26.3 and
+  Mojang names. It serves 26.1–26.3; `tools/nms/check_member_refs.py` checks its
+  member references against another version's mapped server jar. Folia is not
+  supported; the deprecated `NMS.getFoliaAdapted*` methods return their argument.
 - `scheduler:paper`: global/async/location scheduling, with entity operations
   scheduled on the owning player's EntityScheduler in Paper code.
 - `bedrock`: optional existing Geyser/Floodgate adapters.
@@ -111,7 +114,7 @@ are resized at pack time, with up to 128 named size variants per declaration;
 selecting a variant changes the measured width used by rows.
 
 `glyph-transport-paper` owns the named NMS boss-event codec, Netty interceptor and
-per-field sent state. The version adapters only obtain the connection and provide
+per-field sent state. The server adapter only obtains the connection and provide
 unrelated version-specific services. Velocity has its own named packet adapter
 and immutable partial-update state. Both track complete external bars in insertion
 order, promote them between reserved/overflow slots, acknowledge consumed writes,

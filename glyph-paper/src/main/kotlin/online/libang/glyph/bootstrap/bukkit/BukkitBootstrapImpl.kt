@@ -12,6 +12,7 @@ import kr.toxicity.hud.api.bukkit.event.HudPlayerQuitEvent
 import kr.toxicity.hud.api.bukkit.event.PluginReloadStartEvent
 import kr.toxicity.hud.api.bukkit.event.PluginReloadedEvent
 import kr.toxicity.hud.api.bukkit.nms.NMS
+import kr.toxicity.hud.api.bukkit.nms.NMSVersion
 import kr.toxicity.hud.api.manager.ConfigManager
 import kr.toxicity.hud.api.placeholder.HudPlaceholder
 import kr.toxicity.hud.api.player.HudPlayer
@@ -165,16 +166,21 @@ class BukkitBootstrapImpl : BukkitBootstrap, online.libang.glyph.api.GlyphBootst
 
     override fun onLoad() {
         val pluginManager = Bukkit.getPluginManager()
-        nms = when (minecraftVersion) {
-            MinecraftVersion.V26_3 -> online.libang.glyph.nms.v26_R2.NMSImpl(kr.toxicity.hud.api.bukkit.nms.NMSVersion.V26_R3)
-            MinecraftVersion.V26_2 -> online.libang.glyph.nms.v26_R2.NMSImpl()
-            MinecraftVersion.V26_1, MinecraftVersion.V26_1_1, MinecraftVersion.V26_1_2 -> online.libang.glyph.nms.v26_R1.NMSImpl()
-            else -> {
-                warn("Unsupported minecraft version: $minecraftVersion")
-                pluginManager.disablePlugin(this)
-                return
-            }
+        val nmsVersion = when (minecraftVersion) {
+            MinecraftVersion.V26_3 -> NMSVersion.V26_R3
+            MinecraftVersion.V26_2 -> NMSVersion.V26_R2
+            MinecraftVersion.V26_1, MinecraftVersion.V26_1_1, MinecraftVersion.V26_1_2 -> NMSVersion.V26_R1
+            else -> null
         }
+        if (nmsVersion == null) {
+            warn("Unsupported minecraft version: $minecraftVersion")
+            pluginManager.disablePlugin(this)
+            return
+        }
+        if (nmsVersion != NMSVersion.V26_R3) {
+            warn("Glyph 2.0 targets Paper and Leaf 26.3.x. $minecraftVersion is not tested; please update the server.")
+        }
+        nms = online.libang.glyph.nms.NMSImpl(nmsVersion)
         nms.registerCommand(CommandManager.module)
     }
 

@@ -35,5 +35,5 @@ dependencyResolutionManagement {
 rootProject.name = "Glyph"
 
 include("glyph-api", "glyph-core", "glyph-paper-api", "glyph-velocity-api",
-    "glyph-paper", "glyph-velocity", "glyph-transport-paper", "nms:v26_R1", "nms:v26_R2",
+    "glyph-paper", "glyph-velocity", "glyph-transport-paper", "glyph-nms",
     "scheduler:paper", "bedrock:geyser", "bedrock:floodgate")

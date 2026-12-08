@@ -57,7 +57,7 @@ class BukkitEntityModule : BukkitModule {
             "health" to {
                 { event ->
                     event.unwrap ref@ { target: EntityEvent ->
-                        val entity = target.entity.adapt as? LivingEntity ?: return@ref HudListener.EMPTY
+                        val entity = target.entity as? LivingEntity ?: return@ref HudListener.EMPTY
                         HudListener {
                             entity.health / entity.maximumHealth
                         }
@@ -69,7 +69,7 @@ class BukkitEntityModule : BukkitModule {
         get() = mapOf(
             "health" to HudPlaceholder.of { _, u ->
                 u.unwrap { e: EntityEvent ->
-                    val entity = e.entity.adapt as? LivingEntity ?: return@unwrap Function { 0.0 }
+                    val entity = e.entity as? LivingEntity ?: return@unwrap Function { 0.0 }
                     Function {
                         entity.health
                     }
@@ -77,7 +77,7 @@ class BukkitEntityModule : BukkitModule {
             },
             "last_damage" to HudPlaceholder.of { _, u ->
                 u.unwrap { e: EntityEvent ->
-                    val entity = e.entity.adapt as? LivingEntity ?: return@unwrap Function { 0.0 }
+                    val entity = e.entity as? LivingEntity ?: return@unwrap Function { 0.0 }
                     Function {
                         entity.lastDamage
                     }
@@ -85,7 +85,7 @@ class BukkitEntityModule : BukkitModule {
             },
             "last_health" to HudPlaceholder.of { _, u ->
                 u.unwrap { e: EntityEvent ->
-                    val entity = e.entity.adapt as? LivingEntity ?: return@unwrap Function { 0.0 }
+                    val entity = e.entity as? LivingEntity ?: return@unwrap Function { 0.0 }
                     Function {
                         entity.health + entity.lastDamage
                     }
@@ -93,7 +93,7 @@ class BukkitEntityModule : BukkitModule {
             },
             "last_health_percentage" to HudPlaceholder.of { _, u ->
                 u.unwrap { e: EntityEvent ->
-                    val entity = e.entity.adapt as? LivingEntity ?: return@unwrap Function { 0.0 }
+                    val entity = e.entity as? LivingEntity ?: return@unwrap Function { 0.0 }
                     Function {
                         (entity.health + entity.lastDamage) / entity.maximumHealth
                     }
@@ -101,7 +101,7 @@ class BukkitEntityModule : BukkitModule {
             },
             "max_health" to HudPlaceholder.of { _, u ->
                 u.unwrap { e: EntityEvent ->
-                    val entity = e.entity.adapt as? LivingEntity ?: return@unwrap Function { 0.0 }
+                    val entity = e.entity as? LivingEntity ?: return@unwrap Function { 0.0 }
                     Function {
                         entity.maximumHealth
                     }
@@ -109,7 +109,7 @@ class BukkitEntityModule : BukkitModule {
             },
             "health_percentage" to HudPlaceholder.of { _, u ->
                 u.unwrap { e: EntityEvent ->
-                    val entity = e.entity.adapt as? LivingEntity ?: return@unwrap Function { 0.0 }
+                    val entity = e.entity as? LivingEntity ?: return@unwrap Function { 0.0 }
                     Function get@ {
                         entity.health / entity.maximumHealth
                     }
@@ -135,7 +135,7 @@ class BukkitEntityModule : BukkitModule {
             },
             "custom_name" to HudPlaceholder.of { _, u ->
                 u.unwrap { e: EntityEvent ->
-                    val entity = e.entity.adapt
+                    val entity = e.entity
                     Function {
                         entity.customName()?.let { net.kyori.adventure.text.minimessage.MiniMessage.miniMessage().serialize(it) }
                             ?: entity.name.toMiniMessageString()
@@ -147,7 +147,7 @@ class BukkitEntityModule : BukkitModule {
         get() = mapOf(
             "dead" to HudPlaceholder.of { _, u ->
                 u.unwrap { e: EntityEvent ->
-                    val entity = e.entity.adapt
+                    val entity = e.entity
                     Function {
                         entity.isDead
                     }
@@ -155,7 +155,7 @@ class BukkitEntityModule : BukkitModule {
             },
             "frozen" to HudPlaceholder.of { _, u ->
                 u.unwrap { e: EntityEvent ->
-                    val entity = e.entity.adapt
+                    val entity = e.entity
                     Function {
                         entity.isFrozen
                     }
@@ -163,7 +163,7 @@ class BukkitEntityModule : BukkitModule {
             },
             "burning" to HudPlaceholder.of { _, u ->
                 u.unwrap { e: EntityEvent ->
-                    val entity = e.entity.adapt
+                    val entity = e.entity
                     Function {
                         entity.fireTicks > 0
                     }

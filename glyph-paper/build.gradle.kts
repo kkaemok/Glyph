@@ -16,8 +16,7 @@ dependencies {
 
     shade(project(":scheduler:paper")) { isTransitive = false }
 
-    shade(project(":nms:v26_R1")) { isTransitive = false }
-    shade(project(":nms:v26_R2")) { isTransitive = false }
+    shade(project(":glyph-nms")) { isTransitive = false }
 
     shade(libs.bstats.bukkit)
     shade(libs.kotlinStdlib)
@@ -58,7 +57,6 @@ bukkitPluginYaml {
     apiVersion = "26.1"
     authors = listOf("Glyph contributors", "toxicity188 (BetterHud)")
     description = "A high-performance HUD engine for Paper and Velocity, based on BetterHud."
-    foliaSupported = true
     website = "https://www.spigotmc.org/resources/115559"
     softDepend = listOf(
         "MythicLib",

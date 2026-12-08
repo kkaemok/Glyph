@@ -2,7 +2,7 @@
 
 A high-performance HUD engine for Paper and Velocity, based on BetterHud.
 
-Glyph is an independent downstream fork of [BetterHud dev](https://github.com/toxicity188/BetterHud/tree/dev), with full Git history and MIT attribution preserved. Initial targets: Paper 26.1.x, 26.2, 26.3, Java 25 and Velocity. This is a development fork; live-client rendering and production load validation are still required.
+Glyph is an independent downstream fork of [BetterHud dev](https://github.com/toxicity188/BetterHud/tree/dev), with full Git history and MIT attribution preserved. Targets: Paper and Leaf 26.3.x, Java 25 and Velocity (26.1.x/26.2 servers start with a warning but are untested; Folia is not supported). This is a development fork; live-client rendering and production load validation are still required.
 
 ## Build
 

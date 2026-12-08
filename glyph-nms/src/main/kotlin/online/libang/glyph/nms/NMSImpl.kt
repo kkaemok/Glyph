@@ -1,0 +1,86 @@
+package online.libang.glyph.nms
+
+import io.papermc.paper.event.server.ServerResourcesReloadedEvent
+import kr.toxicity.command.BetterCommandSource
+import kr.toxicity.command.impl.CommandModule
+import online.libang.glyph.api.GlyphAPI
+import kr.toxicity.hud.api.bukkit.nms.NMS
+import kr.toxicity.hud.api.bukkit.nms.NMSVersion
+import kr.toxicity.hud.api.player.HudPlayer
+import net.kyori.adventure.bossbar.BossBar
+import net.kyori.adventure.text.Component
+import net.minecraft.commands.CommandSourceStack
+import org.bukkit.Bukkit
+import org.bukkit.command.ConsoleCommandSender
+import org.bukkit.craftbukkit.CraftServer
+import org.bukkit.craftbukkit.entity.CraftPlayer
+import org.bukkit.entity.Entity
+import org.bukkit.entity.Player
+import org.bukkit.event.EventHandler
+import org.bukkit.event.Listener
+import org.bukkit.plugin.Plugin
+import java.util.UUID
+import java.util.concurrent.ConcurrentHashMap
+
+/** Paper/Leaf 26.x internals. One build against the 26.3 dev bundle serves every supported server version. */
+class NMSImpl(private val targetVersion: NMSVersion) : NMS {
+    companion object {
+        private val bossBarMap = ConcurrentHashMap<UUID, online.libang.glyph.transport.paper.BossBarHudTransport>()
+    }
+
+    override fun inject(player: HudPlayer, color: BossBar.Color) {
+        val h = player.handle() as CraftPlayer
+        bossBarMap.computeIfAbsent(h.uniqueId) {
+            online.libang.glyph.transport.paper.BossBarHudTransport(h, h.handle.connection, h.handle.connection.connection.channel, color)
+        }
+    }
+    override fun showBossBar(player: HudPlayer, color: BossBar.Color, component: Component) {
+        bossBarMap[player.uuid()]?.update(color, component)
+    }
+
+    override fun removeBossBar(player: HudPlayer) {
+        bossBarMap.remove(player.uuid())?.close()
+    }
+
+    override fun getVersion(): NMSVersion {
+        return targetVersion
+    }
+
+    override fun getTextureValue(player: HudPlayer): String {
+        val value = (player.handle() as CraftPlayer).handle.gameProfile
+            .properties["textures"]
+        return if (value.isNotEmpty()) value.first().value else ""
+    }
+
+    override fun registerCommand(module: CommandModule<BetterCommandSource>) {
+        val dispatcher = (Bukkit.getServer() as CraftServer).server.commands.dispatcher
+        val bootstrap = GlyphAPI.inst().bootstrap()
+        module.build { s: CommandSourceStack ->
+            when (val sender = s.bukkitSender) {
+                is ConsoleCommandSender -> bootstrap.consoleSource()
+                is Player -> GlyphAPI.inst().playerManager.getHudPlayer(sender.uniqueId)
+                else -> null
+            }
+        }.forEach {
+            dispatcher.register(it)
+        }
+    }
+
+    override fun handleReloadCommand(module: CommandModule<BetterCommandSource>) {
+        val bootstrap = GlyphAPI.inst().bootstrap()
+        Bukkit.getPluginManager().registerEvents(object : Listener {
+            @EventHandler
+            fun ServerResourcesReloadedEvent.reload() {
+                registerCommand(module)
+            }
+        }, bootstrap as Plugin)
+    }
+
+    /** Folia is not supported; there is nothing to adapt. */
+    @Deprecated("Folia is not supported", ReplaceWith("entity"))
+    override fun getFoliaAdaptedEntity(entity: Entity): Entity = entity
+
+    /** Folia is not supported; there is nothing to adapt. */
+    @Deprecated("Folia is not supported", ReplaceWith("player"))
+    override fun getFoliaAdaptedPlayer(player: Player): Player = player
+}

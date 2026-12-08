@@ -17,7 +17,9 @@ public interface NMS extends VolatileCodeHandler {
      * Gets an instance that allows async access to getHandle()
      * @param player target player
      * @return adapted player
+     * @deprecated Glyph does not support Folia; returns {@code player} unchanged.
      */
+    @Deprecated
     @NotNull
     Player getFoliaAdaptedPlayer(@NotNull Player player);
 
@@ -25,7 +27,9 @@ public interface NMS extends VolatileCodeHandler {
      * Gets an instance that allows async access to getHandle()
      * @param entity target entity
      * @return adapted entity
+     * @deprecated Glyph does not support Folia; returns {@code entity} unchanged.
      */
+    @Deprecated
     @NotNull
     Entity getFoliaAdaptedEntity(@NotNull Entity entity);
 
