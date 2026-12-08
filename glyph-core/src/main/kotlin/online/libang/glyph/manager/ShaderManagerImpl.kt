@@ -4,6 +4,7 @@ import kr.toxicity.hud.api.manager.ShaderManager
 import kr.toxicity.hud.api.manager.ShaderManager.*
 import kr.toxicity.hud.api.plugin.ReloadInfo
 import online.libang.glyph.configuration.PluginConfiguration
+import online.libang.glyph.api.pack.PackPolicy
 import online.libang.glyph.pack.PackGenerator
 import online.libang.glyph.pack.PackOverlay
 import online.libang.glyph.resource.GlobalResource
@@ -26,6 +27,8 @@ import java.util.*
 import java.util.concurrent.ConcurrentHashMap
 
 object ShaderManagerImpl : GlyphManager, ShaderManager {
+    /** Owner of the composed core shaders in the pack; nothing else may write them. */
+    const val SHADER_COMPOSITOR = "glyph:shader-compositor"
 
     override val managerName: String = "Shader"
     override val supportExternalPacks: Boolean = false
@@ -189,7 +192,7 @@ object ShaderManagerImpl : GlyphManager, ShaderManager {
         for (overlay in PackOverlay.entries) {
             loadShaders(overlay, ordered).forEach { (key, byte) ->
                 val path = resource.core + key
-                PackGenerator.addTask(listOf(overlay.overlayName) + path) {
+                PackGenerator.addTask(listOf(overlay.overlayName) + path, SHADER_COMPOSITOR, PackPolicy.EXCLUSIVE) {
                     byte
                 }
             }

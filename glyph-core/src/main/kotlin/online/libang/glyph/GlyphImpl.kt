@@ -194,6 +194,8 @@ class GlyphImpl(val bootstrap: GlyphBootstrap) : Glyph {
     override fun getDatabaseManager(): DatabaseManager = DatabaseManagerImpl
     override fun getShaderManager(): ShaderManager = ShaderManagerImpl
     override fun shaders(): online.libang.glyph.api.shader.GlyphShaders = ShaderManagerImpl.shaders
+
+    override fun packs(): online.libang.glyph.api.pack.GlyphPacks = PackGenerator.contributions
     override fun getCompassManager(): CompassManager = CompassManagerImpl
     override fun getConfigManager(): ConfigManager = ConfigManagerImpl
     override fun getPlayerManager(): PlayerManager = PlayerManagerImpl

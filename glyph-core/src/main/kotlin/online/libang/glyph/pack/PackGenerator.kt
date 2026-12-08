@@ -1,6 +1,7 @@
 package online.libang.glyph.pack
 
 import kr.toxicity.hud.api.plugin.ReloadInfo
+import online.libang.glyph.api.pack.PackPolicy
 import online.libang.glyph.manager.ConfigManagerImpl
 import online.libang.glyph.util.*
 import online.libang.glyph.util.forEach
@@ -11,6 +12,14 @@ import java.util.zip.ZipInputStream
 
 object PackGenerator {
     private val tasks = TreeMap<String, MutableList<Pair<String, PackFile>>>()
+
+    /** Plugin contributions, collected once per build after the operator's merge-other-folders. */
+    val contributions = PackContributionRegistry()
+
+    /** Diagnostics of the last build's contribution step. */
+    @Volatile
+    var lastContributionDiagnostics: List<PackDiagnostic> = emptyList()
+        private set
 
     internal fun generate(info: ReloadInfo): CompiledPack {
         val sender = info.sender
@@ -30,6 +39,14 @@ object PackGenerator {
             PackOverlay.entries.forEach {
                 it.loadAssets()
             }
+            val collected = PackContributionRegistry.collect(contributions.contributions(), ConfigManagerImpl.namespace,
+                meta.overlays?.entries.orEmpty())
+            lastContributionDiagnostics = collected.diagnostics
+            collected.diagnostics.forEach {
+                if (it.level == PackDiagnostic.Level.INFO) info("Pack contribution $it") else warn("Pack contribution $it")
+            }
+            for (file in collected.files) addTask(file.path, file.origin, file.policy) { file.bytes }
+            if (collected.overlays.isNotEmpty()) meta = meta.copy(overlays = (meta.overlays ?: PackMeta.Overlay()) + PackMeta.Overlay(collected.overlays))
             addTask(listOf("pack.mcmeta")) {
                 meta.toByteArray()
             }
@@ -41,7 +58,7 @@ object PackGenerator {
             }
             val compiler = CompiledPack.Builder()
             val snapshot = synchronized(tasks) { tasks.values.flatMap { it.toList() } }
-            for ((origin, task) in snapshot) compiler.add(task.path, task(), origin)
+            for ((origin, task) in snapshot) compiler.add(task.path, task(), origin, task.policy)
             compiler.build()
 
         }.getOrElse {
@@ -102,11 +119,13 @@ object PackGenerator {
         }
     }
 
-    fun addTask(dir: Iterable<String>, origin: String = "Glyph", byteArray: () -> ByteArray) {
-        val path = dir.joinToString("/")
+    fun addTask(dir: Iterable<String>, origin: String = "Glyph", policy: PackPolicy = PackPolicy.IDENTICAL_OK, byteArray: () -> ByteArray) =
+        addTask(dir.joinToString("/"), origin, policy, byteArray)
+
+    internal fun addTask(path: String, origin: String, policy: PackPolicy, byteArray: () -> ByteArray) {
         CompiledPack.validatePath(path)
         synchronized(tasks) {
-            tasks.getOrPut(path) { ArrayList() }.add(origin to PackFile(path, byteArray))
+            tasks.getOrPut(path) { ArrayList() }.add(origin to PackFile(path, byteArray, policy))
         }
     }
 }
