@@ -40,6 +40,12 @@ library; dynamic patterns use bounded candidates and a fallback. Nine-slice
 sources generate named size variants with fixed corners and tiled/stretched
 edges. See [configuration examples](GLYPH_CONFIGURATION.md).
 
+## Minimap
+
+Glyph includes an optional terrain minimap for Paper and Leaf 26.3, configured like compasses (`minimap.yml` and
+the `minimaps` folder) and off by default. While off it adds nothing to the pack and uses no server resources. See
+[the minimap guide](GLYPH_MINIMAP.md).
+
 ## Documentation
 
 Use `/glyph` as the primary command. `/betterhud`, `/bh` and `/hud` are aliases
@@ -56,6 +62,7 @@ access and the relevant `glyph.*` subcommand permission; root access includes
 - [26.3 shared text shader and Essential compatibility](GLYPH_SHADER_COMPATIBILITY.md)
 - [Shader extension API and legacy shader tags](GLYPH_SHADER_EXTENSIONS.md)
 - [Resource pack contribution API](GLYPH_PACK_CONTRIBUTIONS.md)
+- [Built-in minimap](GLYPH_MINIMAP.md)
 - [Glyph 2.0 proposal](GLYPH_2_PROPOSAL.md) and [Phase 0 findings](GLYPH_PHASE0_FINDINGS.md)
 - [CraftEngine integration using BetterHud's original behavior](GLYPH_PACK_COMPATIBILITY.md)
 - [Async popup lifecycle and Typewriter investigation](GLYPH_POPUP_LIFECYCLE.md)

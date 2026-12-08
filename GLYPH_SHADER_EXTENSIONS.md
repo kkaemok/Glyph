@@ -167,6 +167,13 @@ is applied. Without it, `FogPolicy.EXEMPT_CLAIMED` has no effect for that client
   that client generation, with an error naming the missing anchors. Legacy snippets still apply.
 - Add the anchors at the same positions as in the stock template to enable them.
 
+## Built-in consumer
+
+Glyph's minimap registers `glyph:minimap` through this API, with world variants, varyings and
+`FogPolicy.EXEMPT_CLAIMED`, and ships its includes as ordinary pack tasks. It is a working example of an extension
+that combines contributed includes, generated layout tables and build status (`GLYPH_MINIMAP.md`). The standalone
+DongwonMinimap registers `dongwon_minimap:minimap`; Glyph keeps its own minimap off while that key is registered.
+
 ## Limits
 
 - Composition is verified offline: ShaderC compilation and reflection of every 26.3 variant, and token

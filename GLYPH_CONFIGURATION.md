@@ -178,6 +178,11 @@ restores Glyph 1.x behaviour on 26.3. 26.1/26.2 overlays are unaffected. Existin
 `shader.yml` files need no change: a missing key means `auto`. See
 [shader extensions](GLYPH_SHADER_EXTENSIONS.md).
 
+## Minimap (`minimap.yml`, `minimaps/`)
+
+Runtime settings are in `minimap.yml` (off by default); each file under `minimaps/` defines one or more minimap
+appearances, up to 16. See [GLYPH_MINIMAP.md](GLYPH_MINIMAP.md).
+
 ## Velocity HUD ownership
 
 `velocity-hud-servers: []` disables proxy HUDs by default, including existing

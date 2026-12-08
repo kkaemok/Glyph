@@ -128,6 +128,12 @@ CraftEngine handoff follows BetterHud's original async cache event: reload Glyph
 and register the returned build ZIP or directory directly. CraftEngine controls
 external resource merging; Glyph's own pack compiler validates its own inputs.
 
+The optional minimap (`GLYPH_MINIMAP.md`) is split the same way. `glyph-core` owns its definitions, settings, pack
+files, `glyph:minimap` shader extension, commands and API; it registers through the public extension registry and
+Glyph's own pack tasks, like an external consumer. `glyph-paper` supplies the runtime behind `MinimapPlatform`:
+terrain sampling, the shared tile cache, packet-only carriers and per-player sessions. The manager hands a
+configuration to the runtime only after a successful pack build; while disabled nothing is registered or started.
+
 The existing glyph/font renderer remains the current backend. Future official
 3D/depth rendering can use a separate backend behind the transport boundary;
 there is no speculative 3D NMS implementation.
