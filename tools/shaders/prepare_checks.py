@@ -65,7 +65,8 @@ for suffix in ("vsh", "fsh"):
             layout = "case 1: break;"
             text = text.replace("#GenerateOtherMainMethod", "vertexColor.x += GameTime;" if suffix == "vsh" else "")
         text = text.replace("#CreateConstant", constants).replace("#CreateLayout", layout)
-        text = re.sub(r"#Generate\w+", "", text)
+        # Without extensions the compositor emits nothing at the #Generate* tags and the 2.0 #Glyph* anchors.
+        text = re.sub(r"#(?:Generate|Glyph)\w+", "", text)
         for name, defines in variants.items():
             expanded = expand(text)
             lines = expanded.splitlines()

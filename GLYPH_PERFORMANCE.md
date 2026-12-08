@@ -238,6 +238,21 @@ shader linking, draw-time uniforms, visual isolation, driver behavior and GPU
 correctness require OpenGL/Vulkan Minecraft clients. Offline shader success is
 not a visual compatibility certificate.
 
+### Glyph 2.0 rerun (2026-12-08)
+
+Linux container, official 26.1.2, 26.2 and 26.3 client jars (SHA-1 checked against Mojang's manifest), LWJGL
+ShaderC 3.4.3. `prepare_checks.py` now also strips the 2.0 `#Glyph*` anchors, which the compositor leaves empty when
+no extension is registered.
+
+| Client | Profile (Globals expected) | ShaderC (OpenGL + Vulkan) | Native GL bindings (Mesa llvmpipe 4.5 core, Xvfb) |
+| --- | --- | --- | --- |
+| 26.1 | ordinary (yes), all (yes) | 32 + 32 passed | 20 + 20 passed |
+| 26.2 | ordinary (yes), all (yes) | 32 + 32 passed | 26 + 26 passed |
+| 26.3 | ordinary (no), all (yes) | 56 + 56 passed | n/a (26.3 is checked with ReflectVariants, GLYPH_SHADER_COMPATIBILITY.md) |
+
+The legacy vertex shaders always import `globals.glsl`, so their contract is "Globals declared". Mesa's software
+renderer is not a hardware driver; this confirms linking and attribute binding, not rendering.
+
 ## Validation still required
 
 No live Paper/Leaf server with clients, Velocity network, CraftEngine,
