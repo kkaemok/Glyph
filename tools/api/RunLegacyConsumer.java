@@ -129,6 +129,18 @@ public final class RunLegacyConsumer {
                 throw new AssertionError("Alias lacks tab completion: " + label);
             dispatcher.execute(label + " help", help);
         }
+        // Minimap arguments are unquoted words: every documented form must parse completely.
+        var minimap = commandSource(Set.of("glyph", "glyph.minimap.command", "glyph.minimap.waypoint", "glyph.minimap.zoom",
+            "glyph.minimap.rotate", "glyph.minimap.admin"));
+        for (String input : List.of("glyph minimap waypoint Tester home world 40_-60_-10 quest",
+                "glyph minimap waypoint Tester home world 40_-60_-10", "glyph minimap unwaypoint Tester home",
+                "glyph minimap unwaypoint Tester", "glyph minimap zoom in", "glyph minimap zoom 2 Tester",
+                "glyph minimap rotate player-relative", "glyph minimap bench", "glyph minimap bench 25_30_256_0")) {
+            var parsed = dispatcher.parse(input, minimap);
+            if (parsed.getReader().canRead() || parsed.getContext().getCommand() == null)
+                throw new AssertionError("Minimap command does not parse: " + input + " " + parsed.getExceptions());
+        }
         System.out.println("Distributed command tree: glyph/betterhud/bh/hud parsing, help, permissions and completion OK.");
+        System.out.println("Minimap command syntax: waypoint, unwaypoint, zoom, rotate and bench forms parse completely.");
     }
 }

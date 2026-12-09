@@ -693,14 +693,15 @@ object CommandManager : GlyphManager {
 
                     //Minimap unwaypoint
                     @Command
-                    @Description(key = "glyph.minimap.unwaypoint.description", defaultValue = "Removes a personal waypoint added by command, or all of them with *.")
+                    @Description(key = "glyph.minimap.unwaypoint.description", defaultValue = "Removes a personal waypoint added by command, or all of them without a name.")
                     @Permission("glyph.minimap.waypoint")
-                    fun unwaypoint(@Source me: BetterCommandSource, players: HudPlayerStack, name: String) {
+                    fun unwaypoint(@Source me: BetterCommandSource, players: HudPlayerStack, @Option name: String?) {
+                        // Command arguments are unquoted words, so "*" cannot be typed: no name means all.
                         val platform = MinimapManagerImpl.platform?.takeIf { p -> p.running } ?: return not_running.send(me)
                         var removed = 0
                         players.forEach { p ->
                             val s = platform.player(p) ?: return@forEach
-                            if (name == "*") { s.clearWaypoints("glyph"); removed++ }
+                            if (name == null) { s.clearWaypoints("glyph"); removed++ }
                             else runCatching { net.kyori.adventure.key.Key.key("glyph", name.lowercase()) }.getOrNull()?.let { k -> if (s.removeWaypoint(k)) removed++ }
                         }
                         send(me, "Removed from $removed player(s)")
@@ -726,13 +727,14 @@ object CommandManager : GlyphManager {
 
                     //Minimap bench
                     @Command
-                    @Description(key = "glyph.minimap.bench.description", defaultValue = "Runs the synthetic multi-viewer benchmark: viewers,seconds,radius,zoom (default 25,30,256,0).")
+                    @Description(key = "glyph.minimap.bench.description", defaultValue = "Runs the synthetic multi-viewer benchmark: viewers_seconds_radius_zoom (default 25_30_256_0).")
                     @Permission("glyph.minimap.admin")
                     fun bench(@Source me: BetterCommandSource, @Option settings: String?) {
-                        // BetterCommand allows one optional parameter, and only last: the four values share one argument.
+                        // BetterCommand allows one optional parameter, and only last: the four values share one
+                        // unquoted word, separated by '_' like vectors (commas cannot be typed in a word).
                         val platform = MinimapManagerImpl.platform ?: return not_running.send(me)
                         val world = (me as? HudPlayer)?.world()?.name
-                        val v = settings.orEmpty().split(',').map { it.trim().toIntOrNull() }
+                        val v = settings.orEmpty().split('_').map { it.trim().toIntOrNull() }
                         fun at(i: Int, default: Int) = v.getOrNull(i) ?: default
                         if (!platform.bench(at(0, 25), at(1, 30), at(2, 256), at(3, 0), world) { l -> send(me, l) }) not_running.send(me)
                     }
