@@ -71,6 +71,25 @@ indexed by name.
 | `markers` | 128×128 marker sheet in `assets/`. Omit it for the built-in sheet. |
 | `player-marker.style`, `.color`, `.outline-color`, `.size` | Self marker: `arrow`, `dot` or `none` |
 
+The minimap is drawn with the world, before the hand and the HUD. Over a bottom-right map the first-person hand and
+held items are drawn; over a bottom-left map, the chat. The top-right default stays clear of both.
+
+A second definition, as used in the live test (`minimaps/circle.yml`):
+
+```yaml
+circle:
+  size: 0.32
+  position: { anchor: bottom-left, margin-x: 0.03, margin-y: 0.04 }
+  shape: circle
+  radius-cells: 40
+  border: { width-px: 3, color: '#F0C020' }
+  background-color: '#102040'
+  unloaded-color: '#303848'
+  marker-size: 0.1
+  markers: minimap/custom_markers.png   # optional: a 128x128 sheet in assets/
+  player-marker: { style: dot, color: '#FF3030', outline-color: '#FFFFFF', size: 0.06 }
+```
+
 Out-of-range values are clamped with a warning. A definition that fails to parse is skipped. If none is usable, Glyph
 uses the built-in default.
 
@@ -192,5 +211,6 @@ Automated tests:
 ShaderC compiles and reflects every 26.3 world variant of the composed shaders, with one and with three definitions,
 alongside a TunaCan-style extension.
 
-In-game rendering of the native build on a 26.3 client has not been verified yet. The renderer's in-game behaviour
-was verified in DongwonMinimap and has not changed apart from the definition index.
+In game, on an unmodified 26.3 client with software rendering (Mesa llvmpipe), through both the Vulkan and the
+OpenGL backend: screenshots compared pixel by pixel with a reference projection of a patterned test world. The results,
+the method and the environments not covered are in `GLYPH_2_ACCEPTANCE.md`. No real GPU has been tested.

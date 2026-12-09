@@ -63,6 +63,7 @@ access and the relevant `glyph.*` subcommand permission; root access includes
 - [Shader extension API and legacy shader tags](GLYPH_SHADER_EXTENSIONS.md)
 - [Resource pack contribution API](GLYPH_PACK_CONTRIBUTIONS.md)
 - [Built-in minimap](GLYPH_MINIMAP.md)
+- [Glyph 2.0 acceptance test: results, install and untested environments](GLYPH_2_ACCEPTANCE.md)
 - [Glyph 2.0 proposal](GLYPH_2_PROPOSAL.md) and [Phase 0 findings](GLYPH_PHASE0_FINDINGS.md)
 - [CraftEngine integration using BetterHud's original behavior](GLYPH_PACK_COMPATIBILITY.md)
 - [Async popup lifecycle and Typewriter investigation](GLYPH_POPUP_LIFECYCLE.md)

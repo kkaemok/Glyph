@@ -4,7 +4,9 @@ default_minimap:
   default: true
   size: 0.26
   position:
-    anchor: top-right   # top-right | top-left | bottom-right | bottom-left
+    # top-right | top-left | bottom-right | bottom-left. The minimap is drawn in the world pass, so the first-person
+    # hand and held items cover a bottom-right map, and chat covers a bottom-left one.
+    anchor: top-right
     margin-x: 0.025
     margin-y: 0.025
   shape: square         # square | circle
