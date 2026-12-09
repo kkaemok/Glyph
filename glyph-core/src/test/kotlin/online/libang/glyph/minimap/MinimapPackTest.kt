@@ -162,6 +162,65 @@ class MinimapPackTest {
         }
     }
 
+    /**
+     * GLSL leaves `%` undefined for negative operands. Lavapipe (Vulkan) floors, Mesa's OpenGL path computed the
+     * remainder of the unsigned value, which moved every negative z row by 16 cells (2^32 mod 127 = 16). The shipped
+     * helpers are evaluated under all three readings of `%` and must agree with floored modulo.
+     */
+    @Test fun `the shader modulo helpers are floored for negative values whatever % does with them`() {
+        val semantics = mapOf<String, (Int, Int) -> Int>(
+            "truncated" to { a, m -> a % m },
+            "floored" to { a, m -> Math.floorMod(a, m) },
+            "unsigned" to { a, m -> Integer.remainderUnsigned(a, m) },
+        )
+        for ((file, name) in listOf("vsh_core.glsl" to "mm_mod", "fsh_core.glsl" to "mm_fmod")) {
+            val source = resource("minimap/shaders/$file")!!.toString(Charsets.UTF_8)
+            val body = Regex("""int $name\(int a, int m\) \{ return (.+?); }""").find(source)?.groupValues?.get(1)
+                ?: fail("$file has no $name(int a, int m) one-liner")
+            for ((label, rem) in semantics) for (m in listOf(127, 128, 256)) for (a in -1000..1000)
+                assertEquals(Math.floorMod(a, m), GlslIntExpression(body, mapOf("a" to a, "m" to m), rem).value(),
+                    "$file $name($a, $m) with $label %")
+        }
+    }
+
+    /** Evaluates the int subset the helpers use: ?:, comparisons, + - %, unary minus, parentheses, a, m and literals. */
+    private class GlslIntExpression(text: String, private val names: Map<String, Int>, private val rem: (Int, Int) -> Int) {
+        private val tokens = Regex(""">=|<=|==|!=|\d+|[A-Za-z_]\w*|\S""").findAll(text).map { it.value }.toList()
+        private var at = 0
+        private fun peek() = tokens.getOrNull(at)
+        private fun take(expected: String? = null) = tokens[at++].also { if (expected != null) assertEquals(expected, it) }
+
+        fun value() = ternary().also { assertNull(peek(), "unparsed tokens in ${tokens.joinToString(" ")}") }
+        private fun ternary(): Int {
+            val condition = comparison()
+            if (peek() != "?") return condition
+            take("?"); val yes = ternary(); take(":"); val no = ternary()
+            return if (condition != 0) yes else no
+        }
+        private fun comparison(): Int {
+            val left = sum()
+            val op = peek()?.takeIf { it in setOf(">=", "<=", ">", "<", "==", "!=") } ?: return left
+            take(); val right = sum()
+            val result = when (op) { ">=" -> left >= right; "<=" -> left <= right; ">" -> left > right; "<" -> left < right; "==" -> left == right; else -> left != right }
+            return if (result) 1 else 0
+        }
+        private fun sum(): Int {
+            var v = product()
+            while (peek() == "+" || peek() == "-") v = if (take() == "+") v + product() else v - product()
+            return v
+        }
+        private fun product(): Int {
+            var v = unary()
+            while (peek() == "%") { take(); v = rem(v, unary()) }
+            return v
+        }
+        private fun unary(): Int = when (val t = take()) {
+            "-" -> -unary()
+            "(" -> ternary().also { take(")") }
+            else -> t.toIntOrNull() ?: names[t] ?: fail("unknown token $t")
+        }
+    }
+
     private fun templates(client: ShaderClient) = ShaderType.entries.associateWith {
         lines(if (client == ShaderClient.V26_3) "shader/26.3/${it.fileName}" else it.fileName)
     }

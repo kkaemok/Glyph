@@ -9,7 +9,9 @@
 #include <NS:minimap/palette.glsl>
 #include <NS:minimap/layout.glsl>
 
-int mm_mod(int a, int m) { return ((a % m) + m) % m; }
+// Floored modulo. GLSL leaves % undefined for negative operands (Mesa's OpenGL path treats them as unsigned),
+// so % only ever sees non-negative values here.
+int mm_mod(int a, int m) { return a >= 0 ? a % m : m - 1 - (-a - 1) % m; }
 
 int mm_digit(ivec2 p) {
     vec4 t = texelFetch(Sampler0, p, 0);
