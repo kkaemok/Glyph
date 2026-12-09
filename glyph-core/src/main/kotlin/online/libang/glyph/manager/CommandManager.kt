@@ -125,7 +125,7 @@ object CommandManager : GlyphManager {
         )
         .addSerializer(MinimapIcon::class.java, ClassSerializer.builder { _, s ->
             online.libang.glyph.api.minimap.MarkerIcon.entries.firstOrNull { it.name.equals(s.replace('-', '_'), true) }?.let(::MinimapIcon)
-        }.name("icon")
+        }.name("marker")
             .suggests { online.libang.glyph.api.minimap.MarkerIcon.entries.map { it.name.lowercase().replace('_', '-') } }
             .nullMessage(CommandMessage("glyph.null.minimap_icon", Component.text("Unknown minimap icon: [value]")))
             .build()
@@ -726,13 +726,15 @@ object CommandManager : GlyphManager {
 
                     //Minimap bench
                     @Command
-                    @Description(key = "glyph.minimap.bench.description", defaultValue = "Runs the synthetic multi-viewer benchmark: viewers seconds radius zoom.")
+                    @Description(key = "glyph.minimap.bench.description", defaultValue = "Runs the synthetic multi-viewer benchmark: viewers,seconds,radius,zoom (default 25,30,256,0).")
                     @Permission("glyph.minimap.admin")
-                    fun bench(@Source me: BetterCommandSource, @Option viewers: String?, @Option seconds: String?, @Option radius: String?, @Option zoom: String?) {
+                    fun bench(@Source me: BetterCommandSource, @Option settings: String?) {
+                        // BetterCommand allows one optional parameter, and only last: the four values share one argument.
                         val platform = MinimapManagerImpl.platform ?: return not_running.send(me)
                         val world = (me as? HudPlayer)?.world()?.name
-                        if (!platform.bench(viewers?.toIntOrNull() ?: 25, seconds?.toIntOrNull() ?: 30, radius?.toIntOrNull() ?: 256,
-                                zoom?.toIntOrNull() ?: 0, world) { l -> send(me, l) }) not_running.send(me)
+                        val v = settings.orEmpty().split(',').map { it.trim().toIntOrNull() }
+                        fun at(i: Int, default: Int) = v.getOrNull(i) ?: default
+                        if (!platform.bench(at(0, 25), at(1, 30), at(2, 256), at(3, 0), world) { l -> send(me, l) }) not_running.send(me)
                     }
                 })
         }.children("shader") {

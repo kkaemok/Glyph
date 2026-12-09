@@ -89,9 +89,9 @@ All commands are under `/glyph minimap` (alias `map`).
 | `use <minimap> [players]` | `glyph.minimap.use` |
 | `status [players]` | `glyph.minimap.status` |
 | `repair [players]` | `glyph.minimap.repair` (players: once per 5 s) |
-| `waypoint <players> <name> <world> <x y z> [icon]` | `glyph.minimap.waypoint` |
+| `waypoint <players> <name> <world> <x y z> [marker]` | `glyph.minimap.waypoint` |
 | `unwaypoint <players> <name\|*>` | `glyph.minimap.waypoint` |
-| `stats`, `debug <players> [lines]`, `bench [viewers seconds radius zoom]` | `glyph.minimap.admin` |
+| `stats`, `debug <players> [lines]`, `bench [viewers,seconds,radius,zoom]` | `glyph.minimap.admin` |
 
 Acting on other players also needs `glyph.minimap.others`. Every subcommand needs `glyph.minimap.command`.
 
