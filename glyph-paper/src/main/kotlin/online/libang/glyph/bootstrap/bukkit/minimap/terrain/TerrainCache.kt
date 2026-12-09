@@ -101,7 +101,7 @@ class TerrainCache(
     private val threadIds = AtomicInteger()
     private val executor = ThreadPoolExecutor(
         workerThreads, workerThreads, 30, TimeUnit.SECONDS, ArrayBlockingQueue(workerQueue),
-    ) { r -> Thread(r, "DongwonMinimap-terrain-${threadIds.incrementAndGet()}").apply { isDaemon = true; priority = Thread.NORM_PRIORITY - 1 } }
+    ) { r -> Thread(r, "Glyph-minimap-terrain-${threadIds.incrementAndGet()}").apply { isDaemon = true; priority = Thread.NORM_PRIORITY - 1 } }
 
     val tileCount get() = size.get()
     val queued get() = executor.queue.size
