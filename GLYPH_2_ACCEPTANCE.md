@@ -85,11 +85,9 @@ Scores are the percentage of minimap pixels that match the reference projection 
 
 - **Hand and chat overlap.** The minimap is drawn with the world, so the first-person hand covers a bottom-right map
   and chat covers a bottom-left one. This is documented in `default_minimap.yml` and `GLYPH_MINIMAP.md`.
-- **RCON gets no output from `/glyph`.** RCON's sender is neither a console nor a player, so the command does
-  nothing over RCON. This predates 2.0 and was not changed.
-- **CraftEngine startup race.** If `/ce reload` runs while CraftEngine's startup cache event is still being answered,
-  Glyph replies "still on reload" and that one build lacks Glyph's files. Running `/ce reload` again fixes it. This is
-  inherited from BetterHud's integration.
+- **RCON gets no output from `/glyph`.** Fixed after acceptance; see "Stabilization after acceptance".
+- **CraftEngine startup race.** Fixed after acceptance; see "Stabilization after acceptance". A separate, narrower
+  CraftEngine-side race remains and is described there.
 - **TunaCan-side observations.** TunaCan was not modified.
   - Mesa reports `param_4/param_5 used uninitialized` warnings for TunaCan's `teMesh` snippet on OpenGL. These are
     warnings only.
@@ -97,6 +95,63 @@ Scores are the percentage of minimap pixels that match the reference projection 
   - The equipment catalog (`equipment-index.json`) is not committed. It must be generated before armour shows.
 - **OpenGL under Xvfb.** The client's OpenGL backend needs an sRGB-capable visual, and Xvfb's GLX offers none. The
   client then falls back to Vulkan. `SDL_VIDEO_FORCE_EGL=1` gets OpenGL running.
+
+## Stabilization after acceptance
+
+These checks were made on the same rig, with an unmodified 26.3 client. CraftEngine 26.11 hosted the merged pack
+(`enable-self-host: false`), and the client had only the vanilla pack.
+
+- **CraftEngine reload race.** Fixed.
+  - Before: when CraftEngine built its pack while Glyph was reloading, Glyph answered "still on reload". CraftEngine
+    then built without Glyph's files.
+    - Reproduced with the accepted jar. In 4 of 5 overlapped `/glyph reload` and `/ce reload all` runs, the pack had no
+      `glyph_26_3/` files.
+    - Reproduced again in 4 of 4 startups followed at once by `/ce reload all`.
+    - Glyph's own inspection then reported its shaders as missing.
+  - Now: CraftEngine's asynchronous cache event waits for the reload already running and merges its result
+    (`ReloadGate.runOrAwait`).
+    - Only one reload runs at a time. `/glyph reload` and `reload()` still answer "on reload" while one runs.
+    - A reload thread that reaches the event itself gets "on reload", so it cannot recurse.
+    - Nothing waits on the server thread, and pack generation stays asynchronous.
+  - CraftEngine is handed an immutable per-build copy under `plugins/Glyph/.cache/craftengine/`, not Glyph's output
+    file, which the next reload could rewrite while CraftEngine reads it. The newest three copies are kept.
+  - After the fix, all 5 overlapped runs, and every startup run that CraftEngine completed, produced a pack with all
+    18 `glyph_26_3/` files.
+    Inspection reported "12 of 12 composed shader file(s) intact".
+  - In the client, the minimap matched 100% of 18,592 pixels. The HUD, compass and TunaCan portrait rendered from
+    CraftEngine's pack.
+  - Unit tests: `ReloadGateTest` and `ExternalMergeSnapshotTest`.
+  - **Remaining CraftEngine-side race.** CraftEngine's startup cache warm-up (`initCachedAssets`) does not take its own
+    resource-operation lock, which `/ce reload` checks.
+    - If `/ce reload all` is sent within seconds of startup, both CraftEngine threads wait for Glyph's startup reload
+      and then update CraftEngine's unsynchronized asset map together.
+    - CraftEngine then fails with `ArrayIndexOutOfBoundsException` in `AbstractPackManager.updateCachedAssets`. This
+      happened in 2 of 3 such startups.
+    - No pack is produced by that run, so nothing without Glyph's files is served. The next `/ce reload` succeeds.
+    - With Glyph's merge off, the same sequence did not fail in 2 runs. The accepted jar did not fail in 4 runs either,
+      but each of those packs lacked Glyph's files.
+    - The fix belongs in CraftEngine, so Glyph does not work around it.
+  - Nexo's integration has the same "still on reload" pattern. It was not changed, because Nexo was not part of this
+    rig.
+- **RCON.** Fixed.
+  - RCON's sender is now adapted as a console source. Replies go back to the RCON client.
+  - Permissions are checked on RCON's own sender, not with the console's unconditional grant.
+  - Verified over RCON: `glyph minimap status`, `off`/`on <player>`, `status <player>`, `help` and `reload`.
+    `reload` acknowledges at once and finishes asynchronously.
+  - Console and player command handling is unchanged.
+- **Disabled minimap.** Verified, no change needed. Outbound packets to the player were counted while the player was
+  teleported through new terrain for 20 seconds in each state:
+  - **Enabled:** 134 `ClientboundMapItemDataPacket`s. The tick task, 2 terrain and 2 composer threads, and the session
+    and terrain listeners were present. Terrain snapshots and carrier counters advanced.
+  - **Player off** (`/glyph minimap off`): 0 map packets and 0 passenger packets. The terrain, compose, packet and
+    carrier counters did not advance. The global runtime keeps its tick task and threads for other players.
+  - **Global off** (`enabled: false` and `/glyph reload`): 0 map packets. There were no Glyph scheduler tasks, no
+    minimap threads and no minimap listeners.
+  - The remaining entity and chunk packets match vanilla traffic in both off states.
+  - Enabling again restarted the runtime and map packets resumed.
+- **Contribution-backed shader validation and extension build status.** These were already resolved in `c7aa694`
+  (`ShaderExtensionHandle.lastBuild()`, `PackContributionHandle.lastBuild()`, and contributed includes in validation).
+  They were not changed.
 
 ## Untested
 
