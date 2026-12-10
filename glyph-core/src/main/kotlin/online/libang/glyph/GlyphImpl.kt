@@ -15,7 +15,6 @@ import online.libang.glyph.util.*
 import net.kyori.adventure.key.Key
 import java.io.File
 import java.io.InputStream
-import java.util.concurrent.atomic.AtomicBoolean
 import java.util.function.BiConsumer
 import java.util.function.Consumer
 import java.util.jar.Attributes
@@ -87,10 +86,17 @@ class GlyphImpl(val bootstrap: GlyphBootstrap) : Glyph {
         }
     }
 
-    private val onReload = AtomicBoolean()
+    private val gate = ReloadGate()
 
-    override fun reload(info: ReloadInfo): ReloadState {
-        if (!onReload.compareAndSet(false, true)) return ReloadState.ON_RELOAD
+    override fun reload(info: ReloadInfo): ReloadState = gate.run { reloadNow(info) }
+
+    /**
+     * Reloads, or, if a reload is already running, waits for it and returns its result instead of [ReloadState.ON_RELOAD].
+     * For an external pack merge that must not build without Glyph's pack. Never call it from the server thread.
+     */
+    fun reloadOrAwait(info: ReloadInfo): ReloadState = gate.runOrAwait { reloadNow(info) }
+
+    private fun reloadNow(info: ReloadInfo): ReloadState {
         val time = System.currentTimeMillis()
         reloadStartTask.forEach {
             it()
@@ -137,7 +143,6 @@ class GlyphImpl(val bootstrap: GlyphBootstrap) : Glyph {
         reloadEndTask.forEach {
             it(result)
         }
-        onReload.set(false)
         return result
     }
 
@@ -209,7 +214,7 @@ class GlyphImpl(val bootstrap: GlyphBootstrap) : Glyph {
     override fun getConfigManager(): ConfigManager = ConfigManagerImpl
     override fun getPlayerManager(): PlayerManager = PlayerManagerImpl
     override fun getTextManager(): TextManager = TextManagerImpl
-    override fun isOnReload(): Boolean = onReload.get()
+    override fun isOnReload(): Boolean = gate.isRunning
     override fun getDefaultKey(): Key = DEFAULT_KEY
     override fun translate(locale: String, key: String): String? = TextManagerImpl.translate(locale, key)
     override fun isDevVersion(): Boolean = isDevVersion

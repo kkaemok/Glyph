@@ -2,17 +2,21 @@ package online.libang.glyph.bootstrap.bukkit.compatibility.craftengine
 
 import kr.toxicity.hud.api.listener.HudListener
 import kr.toxicity.hud.api.placeholder.HudPlaceholder
+import kr.toxicity.hud.api.plugin.ReloadInfo
 import kr.toxicity.hud.api.plugin.ReloadState
 import kr.toxicity.hud.api.trigger.HudTrigger
 import kr.toxicity.hud.api.update.UpdateEvent
 import kr.toxicity.hud.api.yaml.YamlObject
+import online.libang.glyph.GlyphImpl
 import online.libang.glyph.bootstrap.bukkit.BukkitBootstrapImpl
 import online.libang.glyph.bootstrap.bukkit.compatibility.Compatibility
 import online.libang.glyph.bootstrap.bukkit.util.registerListener
 import online.libang.glyph.manager.ConfigManagerImpl
+import online.libang.glyph.pack.ExternalMergeSnapshot
 import online.libang.glyph.pack.ExternalPackInspection
 import online.libang.glyph.pack.PackGenerator
 import online.libang.glyph.util.BOOTSTRAP
+import online.libang.glyph.util.DATA_FOLDER
 import online.libang.glyph.util.PLUGIN
 import online.libang.glyph.util.handle
 import online.libang.glyph.util.info
@@ -37,13 +41,16 @@ class CraftEngineCompatibility : Compatibility {
             @EventHandler
             fun AsyncResourcePackCacheEvent.generate() {
                 if (!ConfigManagerImpl.mergeWithExternalResources) return
-                when (val result = PLUGIN.reload()) {
+                // This event is asynchronous. If Glyph is already reloading (startup, /glyph reload, an overlapping
+                // CraftEngine build), wait for that reload rather than letting CraftEngine build without Glyph's pack.
+                val glyph = PLUGIN as GlyphImpl
+                when (val result = glyph.reloadOrAwait(ReloadInfo(BOOTSTRAP.consoleSource(), emptySet()))) {
                     is ReloadState.Success -> {
-                        result.directory()?.let {
-                            when {
-                                it.isFile -> cacheData().externalZips().add(it.toPath())
-                                it.isDirectory -> cacheData().externalFolders().add(it.toPath())
-                            }
+                        if (result.directory() != null) {
+                            // CraftEngine reads this file while it builds: hand it an immutable copy of this build, not
+                            // Glyph's output, which the next reload may rewrite meanwhile.
+                            val snapshot = ExternalMergeSnapshot.write(result.resourcePack(), DATA_FOLDER.toPath().resolve(".cache/craftengine"))
+                            cacheData().externalZips().add(snapshot)
                             info("Successfully merged with CraftEngine.")
                         }
                     }

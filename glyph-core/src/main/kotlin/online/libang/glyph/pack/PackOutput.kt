@@ -59,7 +59,7 @@ internal class DirectoryPackOutput(private val clear: Boolean = true) : PackOutp
     }
 }
 
-private fun atomicWrite(target: Path, bytes: ByteArray) {
+internal fun atomicWrite(target: Path, bytes: ByteArray) {
     val absolute = target.toAbsolutePath()
     Files.createDirectories(absolute.parent)
     val temp = Files.createTempFile(absolute.parent, ".glyph-", ".tmp")
