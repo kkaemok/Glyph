@@ -2,16 +2,19 @@ package online.libang.glyph.nms
 
 import io.papermc.paper.event.server.ServerResourcesReloadedEvent
 import kr.toxicity.command.BetterCommandSource
+import kr.toxicity.command.SenderType
 import kr.toxicity.command.impl.CommandModule
 import online.libang.glyph.api.GlyphAPI
 import kr.toxicity.hud.api.bukkit.nms.NMS
 import kr.toxicity.hud.api.bukkit.nms.NMSVersion
 import kr.toxicity.hud.api.player.HudPlayer
+import net.kyori.adventure.audience.Audience
 import net.kyori.adventure.bossbar.BossBar
 import net.kyori.adventure.text.Component
 import net.minecraft.commands.CommandSourceStack
 import org.bukkit.Bukkit
 import org.bukkit.command.ConsoleCommandSender
+import org.bukkit.command.RemoteConsoleCommandSender
 import org.bukkit.craftbukkit.CraftServer
 import org.bukkit.craftbukkit.entity.CraftPlayer
 import org.bukkit.entity.Entity
@@ -19,6 +22,7 @@ import org.bukkit.entity.Player
 import org.bukkit.event.EventHandler
 import org.bukkit.event.Listener
 import org.bukkit.plugin.Plugin
+import java.util.Locale
 import java.util.UUID
 import java.util.concurrent.ConcurrentHashMap
 
@@ -59,6 +63,7 @@ class NMSImpl(private val targetVersion: NMSVersion) : NMS {
             when (val sender = s.bukkitSender) {
                 is ConsoleCommandSender -> bootstrap.consoleSource()
                 is Player -> GlyphAPI.inst().playerManager.getHudPlayer(sender.uniqueId)
+                is RemoteConsoleCommandSender -> RemoteConsoleSource(sender)
                 else -> null
             }
         }.forEach {
@@ -83,4 +88,15 @@ class NMSImpl(private val targetVersion: NMSVersion) : NMS {
     /** Folia is not supported; there is nothing to adapt. */
     @Deprecated("Folia is not supported", ReplaceWith("player"))
     override fun getFoliaAdaptedPlayer(player: Player): Player = player
+}
+
+/**
+ * RCON runs commands as a console: replies go back to the RCON client, and permissions are those of RCON's sender
+ * (which permission plugins may restrict), not the server console's unconditional grant.
+ */
+private class RemoteConsoleSource(private val sender: RemoteConsoleCommandSender) : BetterCommandSource {
+    override fun audience(): Audience = sender
+    override fun locale(): Locale = Locale.getDefault()
+    override fun hasPermission(permission: String): Boolean = sender.hasPermission(permission)
+    override fun type(): SenderType = SenderType.CONSOLE
 }
