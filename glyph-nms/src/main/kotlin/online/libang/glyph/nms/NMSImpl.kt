@@ -12,6 +12,9 @@ import net.kyori.adventure.audience.Audience
 import net.kyori.adventure.bossbar.BossBar
 import net.kyori.adventure.text.Component
 import com.mojang.brigadier.CommandDispatcher
+import com.mojang.brigadier.tree.ArgumentCommandNode
+import com.mojang.brigadier.tree.CommandNode
+import io.papermc.paper.command.brigadier.argument.SerializableArgumentMapper
 import net.minecraft.commands.CommandSourceStack
 import net.minecraft.commands.Commands
 import org.bukkit.Bukkit
@@ -76,8 +79,19 @@ class NMSImpl(private val targetVersion: NMSVersion) : NMS {
                 else -> null
             }
         }.forEach {
-            dispatcher.register(it)
+            if (targetVersion == NMSVersion.V26_R4) dispatcher.root.addChild(serializableTree(it.build()))
+            else dispatcher.register(it)
         }
+    }
+
+    // 26.4 builds a separate suggestion tree. Every argument (including nested arguments)
+    // must be a SerializableArgument wrapper before the root sees the new command.
+    private fun serializableTree(node: CommandNode<CommandSourceStack>): CommandNode<CommandSourceStack> {
+        val converted = if (node is ArgumentCommandNode<CommandSourceStack, *>)
+            SerializableArgumentMapper.serializableOrThrow(node) else node
+        val result = converted.createBuilder().build()
+        node.children.forEach { result.addChild(serializableTree(it)) }
+        return result
     }
 
     override fun handleReloadCommand(module: CommandModule<BetterCommandSource>) {
