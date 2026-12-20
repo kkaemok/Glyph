@@ -31,7 +31,7 @@ class PaperMinimapPlatform(
 
     override fun unsupportedReason(): String? = when {
         folia -> "Folia is not supported"
-        version != NMSVersion.V26_R3 && version != NMSVersion.V26_R4 -> "unsupported minimap server: $version"
+        version != NMSVersion.V26_R2 && version != NMSVersion.V26_R3 && version != NMSVersion.V26_R4 -> "unsupported minimap server: $version"
         Bukkit.getPluginManager().getPlugin("DongwonMinimap")?.isEnabled == true ->
             "the DongwonMinimap plugin is installed; remove it to use Glyph's built-in minimap"
         nmsError != null -> "this server build is not supported (Mojang-mapped Paper or Leaf 26.x expected): $nmsError"

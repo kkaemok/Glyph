@@ -105,7 +105,7 @@ class MinimapPackTest {
 
     @Test fun `pack files live in the targeted overlays and the configured namespace`() {
         val files = MinimapPack.files("hudns", several, ::resource)
-        val shaders = listOf("glyph_26_3", "glyph_26_4").flatMap { overlay ->
+        val shaders = listOf("glyph_26_2", "glyph_26_3", "glyph_26_4").flatMap { overlay ->
             listOf("config", "palette", "vsh_core", "fsh_core", "layout").map {
                 "$overlay/assets/hudns/shaders/include/minimap/$it.glsl"
             }
@@ -119,7 +119,9 @@ class MinimapPackTest {
         for ((path, bytes) in files) if (path.endsWith(".glsl")) {
             val text = bytes.toString(Charsets.UTF_8)
             assertFalse("<NS:" in text, path)
-            Regex("#include <([^>]+)>").findAll(text).forEach { assertTrue(it.groupValues[1].startsWith("hudns:minimap/"), it.value) }
+            if ("_26_2/" in path) assertFalse("#include" in text)
+            else assertFalse("#moj_import" in text)
+            Regex("#(?:include|moj_import) <([^>]+)>").findAll(text).forEach { assertTrue(it.groupValues[1].startsWith("hudns:minimap/"), it.value) }
         }
         assertFailsWith<IllegalArgumentException> { MinimapPack.files("glyph", emptyList(), ::resource) }
         assertFailsWith<IllegalArgumentException> { MinimapPack.files("glyph", listOf(definition("a", 1)), ::resource) }
@@ -141,26 +143,34 @@ class MinimapPackTest {
             val ordered = ShaderExtensionRegistry.order(listOf(MinimapPack.extension("glyph")))
             fun prepare(client: ShaderClient) = TextShaderBuild.prepare(ShaderProfile.of(client), templates(client), legacy,
                 setOf("CreateConstant", "CreateLayout"), ordered, includes, false)
-            for (client in listOf(ShaderClient.V26_3, ShaderClient.V26_4)) {
-            val build = prepare(client)
-            assertEquals(emptyList(), build.plan.diagnostics.filter { it.level != ShaderDiagnostic.Level.INFO }, "diagnostics")
-            assertEquals(listOf(4, 5, 6, 7, 8), build.plan.extensions.single().varyings.map { it.location })
-            assertTrue(prepare(ShaderClient.V26_2).plan.extensions.isEmpty())
-            val out = File("build/composed-shaders/tunacan-$name/$client").apply { mkdirs() }
-            for (type in ShaderType.entries) {
-                val constants = mapOf("HEIGHT_BIT" to "12", "MAX_BIT" to "8", "ADD_OFFSET" to "0", "DEFAULT_OFFSET" to "10",
-                    "LAYOUT_COUNT" to "1", "SHADER_VERSION" to if (client == ShaderClient.V26_4) "5" else "4", "GLYPH_SHADER_PROPERTIES" to "0", "GLYPH_STATIC_SCALE" to "0")
-                val text = ShaderComposer.compose(templates(client).getValue(type), type, build.plan, mapOf(
-                    "CreateConstant" to { constants.map { "#define ${it.key} ${it.value}" } },
-                    "CreateLayout" to { listOf("case 1:", "    break;") },
-                ), { legacy(type, it) }).text
-                for (lines in tunacan.getValue(type).values) assertContains(text, lines.joinToString("\n"))
-                if (client == ShaderClient.V26_4 && type == ShaderType.TEXT_FRAGMENT) {
-                    assertContains(text, "if (glyphOwner == 1) return color;")
-                    assertTrue(text.indexOf("color = glyphWorldFog") < text.indexOf("color = sampleColorForAccumulation"))
+            for (client in listOf(ShaderClient.V26_2, ShaderClient.V26_3, ShaderClient.V26_4)) {
+                val build = prepare(client)
+                assertEquals(emptyList(), build.plan.diagnostics.filter { it.level != ShaderDiagnostic.Level.INFO }, "diagnostics")
+                assertEquals(listOf(4, 5, 6, 7, 8), build.plan.extensions.single().varyings.map { it.location })
+                val out = File("build/composed-shaders/tunacan-$name/$client").apply { mkdirs() }
+                for (type in ShaderType.entries) {
+                    val constants = mapOf("HEIGHT_BIT" to "12", "MAX_BIT" to "8", "ADD_OFFSET" to "0", "DEFAULT_OFFSET" to "10",
+                        "LAYOUT_COUNT" to "1", "SHADER_VERSION" to when (client) {
+                            ShaderClient.V26_4 -> "5"
+                            ShaderClient.V26_3 -> "4"
+                            else -> "3"
+                        }, "GLYPH_SHADER_PROPERTIES" to "0", "GLYPH_STATIC_SCALE" to "0")
+                    val text = ShaderComposer.compose(templates(client).getValue(type), type, build.plan, mapOf(
+                        "CreateConstant" to { constants.map { "#define ${it.key} ${it.value}" } },
+                        "CreateLayout" to { listOf("case 1:", "    break;") },
+                    ), { legacy(type, it) }).text
+                    for (lines in tunacan.getValue(type).values) assertContains(text, lines.joinToString("\n"))
+                    if (!ShaderProfile.of(client).explicitLocations) {
+                        assertContains(text, "#moj_import <glyph:minimap/")
+                        assertFalse("layout(location = 4)" in text)
+                        assertContains(text, if (type == ShaderType.TEXT_VERTEX) "flat out ivec4 mmA;" else "flat in ivec4 mmA;")
+                    }
+                    if (client == ShaderClient.V26_4 && type == ShaderType.TEXT_FRAGMENT) {
+                        assertContains(text, "if (glyphOwner == 1) return color;")
+                        assertTrue(text.indexOf("color = glyphWorldFog") < text.indexOf("color = sampleColorForAccumulation"))
+                    }
+                    File(out, type.fileName).writeText(text)
                 }
-                File(out, type.fileName).writeText(text)
-            }
             }
             // The overlay the client would load, for the offline compile check.
             val pack = File("build/minimap-pack/$name").apply { deleteRecursively(); mkdirs() }

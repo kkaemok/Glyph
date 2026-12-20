@@ -29,7 +29,7 @@ object MinimapPack {
     val EXTENSION_KEY: Key = Key.key("glyph", "minimap")
     /** The standalone DongwonMinimap plugin's extension: both draw the same carriers, so only one may run. */
     val STANDALONE_KEY: Key = Key.key("dongwon_minimap", "minimap")
-    private val overlays = listOf(PackOverlay.V26_3, PackOverlay.V26_4)
+    private val overlays = listOf(PackOverlay.V26_2, PackOverlay.V26_3, PackOverlay.V26_4)
     val INCLUDES = listOf("config.glsl", "palette.glsl", "vsh_core.glsl", "fsh_core.glsl")
     const val FONT = "minimap_markers"
     /** Marker art bundled with Glyph; also copied to `assets/minimap/markers.png` on first run. */
@@ -60,8 +60,15 @@ object MinimapPack {
         for (name in INCLUDES) {
             val text = resource("minimap/shaders/$name")?.toString(Charsets.UTF_8) ?: error("Glyph's jar has no minimap/shaders/$name")
             val source = text.replace("<NS:", "<$namespace:")
-            val bytes = source.toByteArray()
-            for (overlay in overlays) out[includePath(overlay, namespace, name)] = bytes
+            val modern = source.toByteArray()
+            // Mojang preprocesses nested imports as well as the outer declaration.
+            val legacy = source.replace("#include <", "#moj_import <").toByteArray()
+            for (overlay in overlays) {
+                out[includePath(overlay, namespace, name)] = when (overlay) {
+                    PackOverlay.V26_2 -> legacy
+                    else -> modern
+                }
+            }
         }
         val layout = layoutGlsl(definitions).toByteArray()
         for (overlay in overlays) out[includePath(overlay, namespace, "layout.glsl")] = layout
