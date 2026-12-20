@@ -4,7 +4,9 @@ import kr.toxicity.hud.api.bukkit.BukkitBootstrap
 import kr.toxicity.hud.api.bukkit.trigger.HudBukkitEventTrigger
 import kr.toxicity.hud.api.bukkit.update.BukkitEventUpdateEvent
 import kr.toxicity.hud.api.player.HudPlayer
+import kr.toxicity.hud.api.update.PopupUpdateEvent
 import kr.toxicity.hud.api.update.UpdateEvent
+import online.libang.glyph.popup.MissingPopupEvent
 import online.libang.glyph.manager.PlayerManagerImpl
 import online.libang.glyph.util.BOOTSTRAP
 import online.libang.glyph.util.LEGACY_SECTION_SERIALIZER
@@ -46,6 +48,7 @@ fun Event.toUpdateEvent(key: Any = UUID.randomUUID()) = BukkitEventUpdateEvent(t
 
 inline fun <reified T : Event, R : Any> UpdateEvent.unwrap(block: (T) -> R): R {
     val evt = source()
+    if (this is PopupUpdateEvent && evt === UpdateEvent.EMPTY) throw MissingPopupEvent()
     return if (evt is BukkitEventUpdateEvent) {
         val e = evt.event
         if (e is T) block(e)

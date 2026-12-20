@@ -1,6 +1,7 @@
 package online.libang.glyph.popup
 
 import kr.toxicity.hud.api.component.WidthComponent
+import kr.toxicity.hud.api.configuration.HudComponentSupplier
 import kr.toxicity.hud.api.player.HudPlayer
 import kr.toxicity.hud.api.popup.Popup
 import kr.toxicity.hud.api.popup.Popup.FrameType.*
@@ -11,6 +12,9 @@ import kr.toxicity.hud.api.update.UpdateEvent
 import online.libang.glyph.util.Runner
 import online.libang.glyph.util.runByTick
 import java.util.*
+
+/** A platform event placeholder was bound to a popup without a source event. */
+class MissingPopupEvent : RuntimeException("This popup requires a trigger event")
 
 class PopupIteratorImpl(
     reason: UpdateEvent,
@@ -69,8 +73,17 @@ class PopupIteratorImpl(
     private var _mapper = emptyList<Runner<WidthComponent>>()
     override fun next(): List<WidthComponent> {
         if (_i != i) {
+            try {
+                refreshMapper()
+            } catch (missing: MissingPopupEvent) {
+                // Persistent popup suppliers call show(EMPTY) every frame. Keep membership
+                // and real triggers, but stop retrying this invalid binding until re-added.
+                player.hudObjects.computeIfPresent(parent.identifier()) { _, supplier ->
+                    if (supplier.parent() === parent) HudComponentSupplier.empty(parent) else supplier
+                }
+                throw missing
+            }
             _i = i
-            refreshMapper()
         }
         val r = _mapper.map {
             it()

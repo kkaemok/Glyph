@@ -99,3 +99,9 @@ GPUs, modded clients, live Bedrock translation and production concurrency still 
 testing. Use a backend-visible protocol and Bedrock provider. A proxy that hides these details
 prevents reliable detection. CraftEngine advertised only 97.1 on the test server. Check the final
 merged metadata before offering it across versions. The standalone Glyph ZIP was used with ViaVersion.
+
+An additional 26.4.1 Vulkan pass on Paper 79 exercised the external boss bar, compass pointer,
+invert effect and stock entity health popup. The popup uses the entity_attack trigger. Adding it
+as a persistent object also requests an empty update each frame, which has no entity. Glyph now
+retires that invalid iterator and leaves the player's registration and real trigger intact. Test
+both /glyph popup add and an actual entity hit. The health text and portrait require the latter.
