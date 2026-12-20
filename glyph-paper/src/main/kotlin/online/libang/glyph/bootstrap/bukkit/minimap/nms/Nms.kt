@@ -12,7 +12,7 @@ import java.util.Optional
 import java.util.UUID
 
 /**
- * Reflection bridge to the Mojang-mapped Paper/Leaf 26.3 runtime. Only this file names server internals;
+ * Reflection bridge to the Mojang-mapped Paper/Leaf 26.x runtime. Only this file names server internals;
  * everything is resolved once in [init] so a missing member fails at startup, not mid-game.
  * Packets are opaque [Any] values outside this file.
  */

@@ -25,6 +25,7 @@ import org.bukkit.event.player.PlayerResourcePackStatusEvent.Status
 import org.bukkit.event.player.PlayerTeleportEvent
 import org.bukkit.event.player.PlayerToggleSneakEvent
 import online.libang.glyph.bootstrap.bukkit.minimap.MinimapRuntime
+import online.libang.glyph.bootstrap.bukkit.javaClient
 import online.libang.glyph.api.minimap.Waypoint
 import online.libang.glyph.manager.PlayerManagerImpl
 import online.libang.glyph.minimap.MapCodec
@@ -52,8 +53,10 @@ class SessionManager(private val plugin: MinimapRuntime) : Listener {
 
     // ------------------------------------------------------------------ creation
 
-    fun open(player: Player, reason: String, assumePackLoaded: Boolean): PlayerSession {
+    fun open(player: Player, reason: String, assumePackLoaded: Boolean): PlayerSession? {
         sessions.remove(player.uniqueId)?.let { close(it, "replaced", sendPackets = false) }
+        // Skip unsupported or excluded clients before allocating any IDs, views or Netty handlers.
+        if (plugin.bukkit.javaClient(player) !in plugin.config.clients) return null
         val world = player.world
         val unsafe = plugin.server.unsafe
         val ids = CarrierIds(unsafe.nextEntityId(world), unsafe.nextEntityId(world), unsafe.nextEntityId(world), unsafe.nextEntityId(world))

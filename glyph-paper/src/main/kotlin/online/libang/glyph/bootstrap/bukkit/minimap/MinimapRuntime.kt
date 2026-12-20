@@ -18,7 +18,7 @@ import online.libang.glyph.minimap.MinimapSettings
 import org.bukkit.Bukkit
 import org.bukkit.event.HandlerList
 import org.bukkit.event.Listener
-import org.bukkit.plugin.java.JavaPlugin
+import online.libang.glyph.bootstrap.bukkit.BukkitBootstrapImpl
 import org.bukkit.scheduler.BukkitTask
 import java.util.UUID
 import java.util.concurrent.ExecutorService
@@ -31,7 +31,7 @@ import java.util.concurrent.atomic.AtomicInteger
  * enables the minimap and closed when one disables it or Glyph shuts down; nothing of it exists in between.
  * Main thread only, except what the cache and the composer pool document as thread-safe.
  */
-class MinimapRuntime(val bukkit: JavaPlugin, config: MinimapConfig, val api: MinimapApiImpl) {
+class MinimapRuntime(val bukkit: BukkitBootstrapImpl, config: MinimapConfig, val api: MinimapApiImpl) {
     private companion object {
         /** Entries of the not-yet-loaded chunk set examined per tick while pruning. */
         const val PRUNE_PER_TICK = 4096
@@ -55,7 +55,7 @@ class MinimapRuntime(val bukkit: JavaPlugin, config: MinimapConfig, val api: Min
     @Volatile var isEnabled = true
         private set
     private val listeners = ArrayList<Listener>()
-    private val task: BukkitTask
+    private var task: BukkitTask? = null
 
     init {
         verifyPalette()
@@ -71,10 +71,14 @@ class MinimapRuntime(val bukkit: JavaPlugin, config: MinimapConfig, val api: Min
         bench = SyntheticBench(this)
         listeners += sessions
         listeners += TerrainListener(cache) { tick }
-        for (l in listeners) server.pluginManager.registerEvents(l, bukkit)
-        task = server.scheduler.runTaskTimer(bukkit, Runnable { onTick() }, 1L, 1L)
-        // Enabled by a reload while players are online: Glyph sends them the rebuilt pack, so they wait for it.
-        for (p in server.onlinePlayers) sessions.open(p, "minimap enabled", assumePackLoaded = false)
+        try {
+            for (l in listeners) server.pluginManager.registerEvents(l, bukkit)
+            task = server.scheduler.runTaskTimer(bukkit, Runnable { onTick() }, 1L, 1L)
+            for (p in server.onlinePlayers) sessions.open(p, "minimap enabled", assumePackLoaded = false)
+        } catch (failure: Throwable) {
+            close("initialization failed")
+            throw failure
+        }
         logger.info("Minimap started: ${config.definitions.size} definition(s); reflected entity data ids ${Nms.indices}")
     }
 
@@ -99,7 +103,7 @@ class MinimapRuntime(val bukkit: JavaPlugin, config: MinimapConfig, val api: Min
     fun close(why: String) {
         if (!isEnabled) return
         isEnabled = false
-        task.cancel()
+        task?.cancel()
         bench.stop()
         // Only the benchmark adds chunk tickets; this makes their release explicit.
         for (w in server.worlds) w.removePluginChunkTickets(bukkit)
@@ -114,7 +118,7 @@ class MinimapRuntime(val bukkit: JavaPlugin, config: MinimapConfig, val api: Min
     private fun verifyPalette() {
         for (i in 0 until 16) {
             val rgb = Nms.packedRgb(MapCodec.DIGIT_IDS[i])
-            if (rgb != MapCodec.DIGIT_RGB[i]) logger.warning("Map palette digit $i: server colour #%06X differs from the shader's #%06X; header decoding will fail".format(rgb, MapCodec.DIGIT_RGB[i]))
+            check(rgb == MapCodec.DIGIT_RGB[i]) { "Map palette mismatch for minimap digit $i" }
         }
     }
 

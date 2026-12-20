@@ -5,6 +5,12 @@ import kr.toxicity.hud.api.version.MinecraftVersion
 import kotlin.test.*
 
 class ServerVersionTest {
+    @Test fun `stable Java protocols select a shader generation independently of the server`() {
+        assertEquals(listOf(null, "V26_1", "V26_2", "V26_3", "V26_4", "V26_4", null),
+            (774..780).map { shaderClient(it)?.name })
+        assertNull(shaderClient(-1))
+    }
+
     @Test fun `stable server versions resolve exactly and do not guess future adapters`() {
         val versions = listOf("26.1", "26.1.1", "26.1.2", "26.2", "26.3", "26.4", "26.4.1")
         val formats = listOf(84, 84, 84, 88, 97, 104, 104)

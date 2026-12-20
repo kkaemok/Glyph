@@ -1,5 +1,5 @@
 // Glyph minimap: vertex functions of the built-in minimap shader extension (GLYPH_MINIMAP.md).
-// Included at file scope of minecraft:core/text.vsh, world variants of 26.3 only, by the VERTEX_DECLARATIONS stage,
+// Included at file scope of minecraft:core/text.vsh, world text variants, by the VERTEX_DECLARATIONS stage,
 // after Glyph has declared Globals, Sampler0, the vertex inputs and the varyings mmA..mmBasis (locations 4..8).
 // `NS` below is replaced by Glyph's configured namespace when the pack is generated.
 #ifndef MM_VSH_CORE_GUARD

@@ -25,6 +25,7 @@ dependencies {
 
     // The built-in minimap's passenger guard is a Netty handler; the server provides Netty at runtime.
     compileOnly("io.netty:netty-transport:4.2.16.Final")
+    compileOnly("com.viaversion:viaversion-api:5.13.2") { isTransitive = false }
     // The minimap's terrain and map tests run against fake worlds and need the Paper API classes.
     testImplementation("io.papermc.paper:paper-api:${property("minecraft_version")}.build.+")
     testImplementation(libs.bundles.adventure)
@@ -74,6 +75,7 @@ bukkitPluginYaml {
         "WorldGuard",
         "Vault",
         "floodgate",
+        "ViaVersion",
         "Geyser-Spigot",
         "Skript",
         "SkBee",

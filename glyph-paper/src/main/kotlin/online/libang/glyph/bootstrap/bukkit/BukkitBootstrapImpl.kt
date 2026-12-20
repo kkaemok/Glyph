@@ -18,6 +18,7 @@ import kr.toxicity.hud.api.placeholder.HudPlaceholder
 import kr.toxicity.hud.api.player.HudPlayer
 import kr.toxicity.hud.api.scheduler.HudScheduler
 import kr.toxicity.hud.api.version.MinecraftVersion
+import online.libang.glyph.api.shader.ShaderClient
 import online.libang.glyph.bedrock.FloodgateAdapter
 import online.libang.glyph.bedrock.GeyserAdapter
 import online.libang.glyph.bootstrap.bukkit.manager.CompatibilityManager
@@ -227,7 +228,7 @@ class BukkitBootstrapImpl : BukkitBootstrap, online.libang.glyph.api.GlyphBootst
         latest = handleLatestVersion()
         // The built-in minimap; it starts only when minimap.yml enables it (GLYPH_MINIMAP.md).
         online.libang.glyph.manager.MinimapManagerImpl.platform = online.libang.glyph.bootstrap.bukkit.minimap.PaperMinimapPlatform(
-            this, minecraftVersion == MinecraftVersion.V26_3, isFolia)
+            this, nms.version, isFolia)
         core.start()
         registerListener(object : Listener {
             @EventHandler
@@ -297,7 +298,8 @@ class BukkitBootstrapImpl : BukkitBootstrap, online.libang.glyph.api.GlyphBootst
         player.scheduler.run(this, { player.sendResourcePacks(request) }, null)
     }
     override fun postEffects(player: HudPlayer): online.libang.glyph.api.effect.PostEffects =
-        if (minecraftVersion >= MinecraftVersion.V26_3)
+        if (minecraftVersion >= MinecraftVersion.V26_3 &&
+            javaClient(player.handle() as Player) in POST_EFFECT_CLIENTS)
             online.libang.glyph.bootstrap.bukkit.effect.PaperPostEffects(player.handle() as Player)
         else online.libang.glyph.api.effect.PostEffects.unsupported()
     override fun sendResourcePack() {
@@ -332,3 +334,5 @@ internal fun serverVersion(version: MinecraftVersion): NMSVersion? = when (versi
     MinecraftVersion.V26_1, MinecraftVersion.V26_1_1, MinecraftVersion.V26_1_2 -> NMSVersion.V26_R1
     else -> null
 }
+
+private val POST_EFFECT_CLIENTS = setOf(ShaderClient.V26_3, ShaderClient.V26_4)

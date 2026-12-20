@@ -13,16 +13,17 @@ import online.libang.glyph.minimap.MinimapPlatform
 import online.libang.glyph.minimap.MinimapPlayer
 import org.bukkit.Bukkit
 import org.bukkit.entity.Player
-import org.bukkit.plugin.java.JavaPlugin
+import online.libang.glyph.bootstrap.bukkit.BukkitBootstrapImpl
+import kr.toxicity.hud.api.bukkit.nms.NMSVersion
 import java.util.UUID
 
 /**
- * The minimap on Paper and Leaf 26.3. Holds a [MinimapRuntime] only while a reload has enabled the minimap; every
+ * The minimap on Paper and Leaf 26.x. Holds a [MinimapRuntime] only while a reload has enabled the minimap; every
  * change of it happens on the main thread.
  */
 class PaperMinimapPlatform(
-    private val plugin: JavaPlugin,
-    private val minecraft263: Boolean,
+    private val plugin: BukkitBootstrapImpl,
+    private val version: NMSVersion,
     private val folia: Boolean,
 ) : MinimapPlatform {
     @Volatile private var runtime: MinimapRuntime? = null
@@ -30,10 +31,10 @@ class PaperMinimapPlatform(
 
     override fun unsupportedReason(): String? = when {
         folia -> "Folia is not supported"
-        !minecraft263 -> "it requires Paper or Leaf 26.3"
+        version != NMSVersion.V26_R3 && version != NMSVersion.V26_R4 -> "unsupported minimap server: $version"
         Bukkit.getPluginManager().getPlugin("DongwonMinimap")?.isEnabled == true ->
             "the DongwonMinimap plugin is installed; remove it to use Glyph's built-in minimap"
-        nmsError != null -> "this server build is not supported (Mojang-mapped Paper or Leaf 26.3 expected): $nmsError"
+        nmsError != null -> "this server build is not supported (Mojang-mapped Paper or Leaf 26.x expected): $nmsError"
         else -> null
     }
 
@@ -44,10 +45,15 @@ class PaperMinimapPlatform(
 
     override fun apply(config: MinimapConfig) = onMain {
         val current = runtime
+        if (config.clients.isEmpty()) {
+            stop()
+            plugin.logger.warning("No client overlay includes the minimap shader. Minimap stopped.")
+            return@onMain
+        }
         // Worker pools and connection handlers are created once per runtime: changing them needs a fresh one.
         val restart = current != null && current.cfg.let {
             it.workerThreads != config.settings.workerThreads || it.workerQueue != config.settings.workerQueue ||
-                it.passengerGuard != config.settings.passengerGuard
+                it.passengerGuard != config.settings.passengerGuard || current.config.clients != config.clients
         }
         if (current != null && !restart) {
             current.reconfigure(config)
