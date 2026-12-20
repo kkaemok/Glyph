@@ -126,7 +126,7 @@ class PopupIteratorImpl(
             runByTick(parent.tick(), when (parent.frameType()) {
                 GLOBAL -> { { player.tick } }
                 LOCAL -> { { tick } }
-            }, it(player, if (value >= 0) value else _i))
+            }, it(player, if (value >= 0) value else i))
         }
     }
 }
