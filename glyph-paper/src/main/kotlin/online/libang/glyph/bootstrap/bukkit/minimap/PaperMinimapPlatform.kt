@@ -16,6 +16,7 @@ import org.bukkit.entity.Player
 import online.libang.glyph.bootstrap.bukkit.BukkitBootstrapImpl
 import kr.toxicity.hud.api.bukkit.nms.NMSVersion
 import java.util.UUID
+import java.util.concurrent.atomic.AtomicReference
 
 /**
  * The minimap on Paper and Leaf 26.x. Holds a [MinimapRuntime] only while a reload has enabled the minimap; every
@@ -41,17 +42,34 @@ class PaperMinimapPlatform(
         else -> null
     }
 
-    private fun onMain(task: () -> Unit) {
-        if (Bukkit.isPrimaryThread()) task()
-        else if (plugin.isEnabled) Bukkit.getScheduler().runTask(plugin, Runnable(task))
-    }
+    // Reload completion can be asynchronous. A stop must also invalidate a queued first start.
+    private val requested = AtomicReference<MinimapConfig?>()
 
-    override fun apply(config: MinimapConfig) = onMain {
-        val current = runtime
+    override fun apply(config: MinimapConfig) {
         if (config.clients.isEmpty()) {
             stop()
             plugin.logger.warning("No client overlay includes the minimap shader. Minimap stopped.")
-            return@onMain
+        } else schedule(config)
+    }
+
+    override fun stop() = schedule(null)
+
+    private fun schedule(next: MinimapConfig?) {
+        val previous = requested.getAndSet(next)
+        if (next == null && previous == null && runtime == null) return
+        if (Bukkit.isPrimaryThread()) update()
+        else if (plugin.isEnabled) Bukkit.getScheduler().runTask(plugin, Runnable {
+            if (requested.get() === next) update()
+        })
+    }
+
+    private fun update() {
+        val current = runtime
+        val config = requested.get()
+        if (config == null) {
+            runtime = null
+            current?.close("disabled")
+            return
         }
         // Worker pools and connection handlers are created once per runtime: changing them needs a fresh one.
         val restart = current != null && current.cfg.let {
@@ -70,12 +88,6 @@ class PaperMinimapPlatform(
                 null
             }
         }
-    }
-
-    override fun stop() {
-        val r = runtime ?: return
-        if (Bukkit.isPrimaryThread() || !plugin.isEnabled) { runtime = null; r.close("disabled") }
-        else onMain { if (runtime === r) { runtime = null; r.close("disabled") } }
     }
 
     override val running: Boolean get() = runtime != null

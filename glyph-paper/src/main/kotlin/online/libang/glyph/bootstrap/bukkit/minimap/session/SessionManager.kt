@@ -27,7 +27,9 @@ import org.bukkit.event.player.PlayerToggleSneakEvent
 import online.libang.glyph.bootstrap.bukkit.minimap.MinimapRuntime
 import online.libang.glyph.bootstrap.bukkit.javaClient
 import online.libang.glyph.api.minimap.Waypoint
+import online.libang.glyph.manager.ConfigManagerImpl
 import online.libang.glyph.manager.PlayerManagerImpl
+import online.libang.glyph.pack.PackType
 import online.libang.glyph.minimap.MapCodec
 import online.libang.glyph.minimap.MinimapDefinition
 import online.libang.glyph.minimap.PackWait
@@ -81,7 +83,9 @@ class SessionManager(private val plugin: MinimapRuntime) : Listener {
         when (cfg.waitForPack) {
             PackWait.NONE -> { s.packReady = true; toWaitSpawn(s, cfg.startDelayTicks, "$why; no pack wait") }
             else -> {
-                s.noPackUntil = tick + cfg.noPackGraceTicks
+                // A self-hosted ZIP is offered during play. Silence can mean an unanswered prompt.
+                s.noPackUntil = if (ConfigManagerImpl.enableSelfHost && ConfigManagerImpl.packType == PackType.ZIP)
+                    Long.MAX_VALUE else tick + cfg.noPackGraceTicks
                 s.packDeadline = tick + cfg.packTimeoutSeconds * 20L
                 setState(s, LifeState.WAIT_PACK, why)
             }
@@ -89,7 +93,11 @@ class SessionManager(private val plugin: MinimapRuntime) : Listener {
     }
 
     fun close(s: PlayerSession, why: String, sendPackets: Boolean) {
-        if (sendPackets && s.state == LifeState.ACTIVE) despawn(s, why)
+        if (sendPackets && s.state == LifeState.ACTIVE) {
+            runCatching { despawn(s, why) }.onFailure {
+                plugin.logger.warning("Could not remove minimap carriers for ${s.uuid}: $it")
+            }
+        }
         s.guardRiders = IntArray(0)
         s.view.close()
         PassengerGuard.uninstall(s)
@@ -202,7 +210,7 @@ class SessionManager(private val plugin: MinimapRuntime) : Listener {
             if (s.state == LifeState.ACTIVE) despawn(s, "disabled")
             setState(s, LifeState.OFF, "disabled")
         } else if (s.state == LifeState.OFF || s.state == LifeState.SUSPENDED) {
-            if (s.packReady) toWaitSpawn(s, 1, "enabled") else beginPackWait(s, "enabled")
+            if (s.packReady && s.packsPending.isEmpty()) toWaitSpawn(s, 1, "enabled") else beginPackWait(s, "enabled")
         }
     }
 
@@ -371,13 +379,15 @@ class SessionManager(private val plugin: MinimapRuntime) : Listener {
             }
             Status.SUCCESSFULLY_LOADED -> {
                 s.packsPending -= e.id
-                if (s.packsPending.isEmpty() && (s.state == LifeState.WAIT_PACK || s.state == LifeState.SUSPENDED)) {
+                if (s.packsPending.isEmpty()) {
                     s.packReady = true
-                    toWaitSpawn(s, cfg.startDelayTicks, "resource pack loaded")
+                    if (s.state == LifeState.WAIT_PACK || s.state == LifeState.SUSPENDED)
+                        toWaitSpawn(s, cfg.startDelayTicks, "resource pack loaded")
                 }
             }
             else -> { // DECLINED, FAILED_DOWNLOAD, INVALID_URL, FAILED_RELOAD, DISCARDED
                 s.packsPending -= e.id
+                if (e.status != Status.DISCARDED) s.packReady = false
                 if (s.state == LifeState.WAIT_PACK && s.packsPending.isEmpty()) {
                     if (s.packReady && e.status == Status.DISCARDED) toWaitSpawn(s, cfg.startDelayTicks, "pack discarded, previous pack still applied")
                     else setState(s, LifeState.SUSPENDED, "resource pack ${e.status.name.lowercase()}")
@@ -410,7 +420,11 @@ class SessionManager(private val plugin: MinimapRuntime) : Listener {
             if (s.state != LifeState.OFF) setState(s, LifeState.SUSPENDED, "world ${e.player.world.name} disabled")
             return
         }
-        if (s.state == LifeState.SUSPENDED && s.reason.startsWith("world ")) { toWaitSpawn(s, cfg.startDelayTicks, "left disabled world"); return }
+        if (s.state == LifeState.SUSPENDED && s.reason.startsWith("world ")) {
+            if (s.packReady && s.packsPending.isEmpty()) toWaitSpawn(s, cfg.startDelayTicks, "left disabled world")
+            else beginPackWait(s, "left disabled world")
+            return
+        }
         // A dimension change gives the client a new level without our entities.
         scheduleRespawn(s, "world change")
     }

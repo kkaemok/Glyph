@@ -145,11 +145,11 @@ class BukkitBootstrapImpl : BukkitBootstrap, online.libang.glyph.api.GlyphBootst
 
     private val bedrockAdapter by lazy {
         Bukkit.getPluginManager().run {
-            if (isPluginEnabled("Geyser-Spigot")) {
-                GeyserAdapter()
-            } else if (isPluginEnabled("floodgate")) {
-                FloodgateAdapter()
-            } else BedrockAdapter { false }
+            val geyser = if (isPluginEnabled("Geyser-Spigot")) GeyserAdapter() else null
+            val floodgate = if (isPluginEnabled("floodgate")) FloodgateAdapter() else null
+            BedrockAdapter { id ->
+                geyser?.isBedrockPlayer(id) == true || floodgate?.isBedrockPlayer(id) == true
+            }
         }
     }
 

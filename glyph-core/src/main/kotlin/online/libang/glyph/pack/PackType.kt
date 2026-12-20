@@ -24,7 +24,7 @@ enum class PackType {
                     while (true) { val count = input.read(buffer); if (count < 0) break; digest.update(buffer, 0, count) }
                 }
                 val identity = PackUUID.from(digest).apply { save() }
-                if (ConfigManagerImpl.enableSelfHost) PackUploader.upload(identity, target.readBytes())
+                if (ConfigManagerImpl.enableSelfHost) PackUploader.upload(identity, target.readBytes()) else PackUploader.stop()
             }
             NONE -> Unit
         }
