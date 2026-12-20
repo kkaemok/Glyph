@@ -1,6 +1,7 @@
 package online.libang.glyph.layout
 
 import kr.toxicity.hud.api.yaml.YamlObject
+import net.kyori.adventure.key.Key
 import online.libang.glyph.layout.enums.LayoutAlign
 import online.libang.glyph.location.PixelLocation
 import online.libang.glyph.manager.PlayerHeadManager
@@ -15,9 +16,12 @@ interface HeadLayout : HudLayout<HeadElement> {
     val type: HeadRenderType
     val align: LayoutAlign
 
-    fun identifier(shader: HudShader, ascent: Int, fileName: String): HudLayout.Identifier {
-        return ShaderGroup(shader, fileName, ascent)
+    fun identifier(shader: HudShader, ascent: Int, fileName: String, font: Key): HudLayout.Identifier {
+        return HeadIdentifier(ShaderGroup(shader, fileName, ascent), font)
     }
+
+    // A bitmap character belongs to the HUD or popup font that registered its provider.
+    data class HeadIdentifier(val group: ShaderGroup, val font: Key) : HudLayout.Identifier by group
 
     class Impl(
         override val source: HeadElement,
