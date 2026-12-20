@@ -11,7 +11,9 @@ import kr.toxicity.hud.api.player.HudPlayer
 import net.kyori.adventure.audience.Audience
 import net.kyori.adventure.bossbar.BossBar
 import net.kyori.adventure.text.Component
+import com.mojang.brigadier.CommandDispatcher
 import net.minecraft.commands.CommandSourceStack
+import net.minecraft.commands.Commands
 import org.bukkit.Bukkit
 import org.bukkit.command.ConsoleCommandSender
 import org.bukkit.command.RemoteConsoleCommandSender
@@ -57,7 +59,14 @@ class NMSImpl(private val targetVersion: NMSVersion) : NMS {
     }
 
     override fun registerCommand(module: CommandModule<BetterCommandSource>) {
-        val dispatcher = (Bukkit.getServer() as CraftServer).server.commands.dispatcher
+        // Paper 26.4 fans out registrations through UpstreamRootNode into separate parse
+        // and suggestion trees. Resolve only when registering, and reacquire on data reload.
+        val commands = (Bukkit.getServer() as CraftServer).server.commands
+        @Suppress("UNCHECKED_CAST")
+        val dispatcher = (if (targetVersion == NMSVersion.V26_R4)
+            Commands::class.java.getField("upstreamDispatcher").get(commands)
+        else Commands::class.java.getMethod("getDispatcher").invoke(commands))
+            as CommandDispatcher<CommandSourceStack>
         val bootstrap = GlyphAPI.inst().bootstrap()
         module.build { s: CommandSourceStack ->
             when (val sender = s.bukkitSender) {
