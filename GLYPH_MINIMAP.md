@@ -1,6 +1,6 @@
 # Built-in minimap
 
-Glyph draws a terrain minimap on Paper and Leaf 26.3. It is configured like compasses: runtime settings live in
+Glyph targets Paper 26.1 through 26.4.1 and matching Mojang-mapped forks. It is configured like compasses: runtime settings live in
 `minimap.yml`, and the minimaps themselves are definitions in the `minimaps` folder. Players switch between
 definitions at will. No other plugin is needed.
 
@@ -34,10 +34,20 @@ A failed build leaves the previous state running. Setting `enabled: false` and r
 the extension and files.
 
 The minimap stays off, with a warning, in these cases:
-- the server is not 26.3;
+- the server lacks the required packet, entity metadata or map palette contract, or no overlay includes the extension,
 - the server is Folia;
 - the server is the Velocity proxy, which has no worlds to map;
 - the standalone DongwonMinimap plugin is installed. Both use the same entity data, so only one may run.
+
+Glyph chooses the server adapter separately from the Java rendering contract. ViaVersion on the backend
+supplies the original protocol. Otherwise Glyph uses Paper’s handshake. With translation only on a proxy
+the backend can see the translated version instead. Run ViaVersion on the backend for reliable detection.
+Keep Geyser or Floodgate visible there for Bedrock identification. Unknown protocols, identified Bedrock
+players and clients whose overlay rejected the extension receive no sessions or carrier packets.
+
+In the default pack wait mode a self-hosted ZIP requires a successful client status. The grace period
+applies to packs supplied outside Glyph where the client may already have loaded one during configuration.
+See [the verification matrix](GLYPH_26_VALIDATION.md) for the limits of these checks.
 
 `minimap.yml` documents every setting inline. The groups:
 
@@ -108,7 +118,7 @@ All commands are under `/glyph minimap` (alias `map`).
 | `use <minimap> [players]` | `glyph.minimap.use` |
 | `status [players]` | `glyph.minimap.status` |
 | `repair [players]` | `glyph.minimap.repair` (players: once per 5 s) |
-| `waypoint <players> <name> <world> <x y z> [marker]` | `glyph.minimap.waypoint` |
+| `waypoint <players> <name> <world> <x_y_z> [marker]` | `glyph.minimap.waypoint` |
 | `unwaypoint <players> [name]` (all without a name) | `glyph.minimap.waypoint` |
 | `stats`, `debug <players> [lines]`, `bench [viewers_seconds_radius_zoom]` | `glyph.minimap.admin` |
 
@@ -148,7 +158,7 @@ while `available()` is false or the player is offline.
 
 ## How it works
 
-The minimap is drawn by a `glyph:minimap` structured shader extension. It is composed into Glyph's shared 26.3 text
+The minimap is drawn by a `glyph:minimap` structured shader extension. It is composed into each generation’s shared text
 shaders like any third-party extension, with world variants, varyings and `FogPolicy.EXEMPT_CLAIMED`. Its includes,
 marker sheets and marker font are ordinary Glyph pack tasks under `assets/<namespace>/`. There is no separate pack,
 host or shader copy. `/glyph shader status` lists the registered extensions and the last build's diagnostics;
@@ -172,7 +182,7 @@ Leaving vanilla's underwater screen darkening as it is was a deliberate decision
 
 ## Shader contract (for pack authors)
 
-- Includes: `glyph_26_3/assets/<namespace>/shaders/include/minimap/` (`config`, `palette`, `layout`, `vsh_core`,
+- Includes: `glyph_26_<generation>/assets/<namespace>/shaders/include/minimap/` (`config`, `palette`, `layout`, `vsh_core`,
   `fsh_core`).
 - Marker font: `<namespace>:minimap_markers`, with characters `U+E000 + definition*64 + icon*8 + scale*2 + rotate`.
 - Marker sheets: `<namespace>:minimap/markers_<definition>.png`.

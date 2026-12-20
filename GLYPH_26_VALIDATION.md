@@ -26,3 +26,76 @@ Paper plugin and Paper's runtime libraries. Run with the same classpath and -Xms
 terrain cache, inline composition, periodic invalidations and jumps, and a counting sink. This isolates
 the ring buffer. Its timings include composition, exclude world snapshots, network I/O and scheduling
 and must not be reported as server MSPT.
+
+## Contracts and compatibility
+
+| Stable clients | Protocol | Format | Overlay | Vanilla pipeline | Representative server |
+|---|---:|---:|---|---|---|
+| 26.1, 26.1.1, 26.1.2 | 775 | 84.0 | glyph_26_1 | OpenGL, forward depth | Paper 26.1.2 build 74 |
+| 26.2 | 776 | 88.0 | glyph_26_2 | OpenGL, reversed depth | Paper 26.2 build 135 |
+| 26.3 | 777 | 97.1 | glyph_26_3 | ShaderC, wavelet OIT | Paper build 277 and Leaf build 40 |
+| 26.4, 26.4.1 | 778, 779 | 104.0 | glyph_26_4 | ShaderC, depth-bin OIT | Paper 26.4.1 build 79 (alpha) |
+
+Protocols and pack formats come from all seven Mojang release jars. Each overlay carries its own
+minimap includes, generated from one source. The root font and marker textures are shared. The
+26.1 configuration flips the map and marker depths together. The 26.4 vertex path keeps Position,
+Color, UV0 and lit UV2 at 0–3, fog distances at 0–1 and colour/UV at 2–3. The unlit branch omits
+world fog and lightmap bindings. See GLYPH_SHADER_EXTENSIONS.md for variant limits. Glyph uses
+Paper’s post effect API only when both endpoints support it. Existing packs must contain the effect.
+
+Paper 26.1.2 exposes entity constants on EntityType and a global nextEntityId(). Later versions
+use EntityTypes and nextEntityId(World). The adapter binds these once, checks palette digits and
+reads metadata ids from server accessors. The ordinary HUD uses Adventure descriptors shared by
+4.26.1 and 5.2.0. Paper 26.4 command registration needs both upstreamDispatcher and serializable
+argument wrappers for the suggestion tree. Test an actual command after startup. A build alone did
+not detect the plain integer argument rejection. The older dispatch path uses getDispatcher().
+
+## Reproducing the checks
+
+Use Java 25, the wrapper and the same commands as Glyph CI. The optional boss bar conversion
+microbenchmark is gated by -Dglyph.codecBench=true. To reproduce the composed checks after the tests,
+use official client jars and a matching LWJGL classpath including native libraries. Compile
+tools/shaders/ReflectVariants.java into a directory on CLASSPATH. Run the two Python tools from
+the repository root. The legacy check requires moderngl and Mesa EGL.
+
+    bash gradlew test build :glyph-paper-api:writeCompatibilityClasspath
+    python3 tools/api/verify_compatibility.py
+    python3 tools/shaders/link_legacy.py 26.1client.jar 26.1.1client.jar 26.1.2client.jar 26.2client.jar
+    python3 tools/shaders/check_modern.py 26.3client.jar 26.4client.jar 26.4.1client.jar
+
+The test-generated one- and three-definition packs with TunaCan fixtures linked on Mesa for
+14 legacy combinations. ShaderC and SPIRV-Cross matched names and locations for 44 modern pairs,
+including alpha-only and accumulation variants. These checks use the actual vanilla includes.
+They cannot establish driver or mod compatibility. Compiling the raw 26.4 OIT subpass inputs as
+OpenGL GLSL would exercise a different path from the client’s Vulkan-targeted ShaderC frontend.
+
+## In-world verification
+
+The test rig uses disposable offline, loopback-only servers, Xvfb and Mesa llvmpipe. The grid
+uses white concrete, a red positive X/Z quadrant, black lines every eight blocks and a lime centre
+at Y = -60. For the reference frame put the viewer at (0.5, -59, 0.5), facing south, zoom zero,
+north up. At 960 × 540 the expected side is floor(0.26 × 540) = 140 pixels, with a 13 pixel margin.
+The spacing is 8 × 140 / 88 = 12.727 pixels. Measure a horizontal row above the arrow. Use a
+waypoint at (16, 8) for an independent check of direction and scale.
+
+| Pairing | Observed in a stock client |
+|---|---|
+| 26.1.2 → Paper 74, GL | Stock HUD and compass, square with waypoint, circular second definition, reload off and on with a passenger |
+| 26.2 → Paper 135, GL | Stock HUD, compass and map at GUI scale 1 |
+| 26.3 → Velocity 4.4.1 → Paper 277, Vulkan | Pack prompt, HUD, map, sub-block offset and invert effect |
+| 26.3 → Leaf 40, GL | CraftEngine 26.11 final pack, 16 of 16 composed files intact, TunaCan portrait snippets present, HUD and map visible |
+| 26.4.1 → Paper 79, GL | Stock HUD and compass, zoom 0–3, rotation, waypoint, water, third person, teleport, dimension return, respawn, invert effect |
+| 26.4.1 → ViaVersion 5.13.2 on Paper 26.2, Vulkan | Client 779 while Paper saw 776, HUD and map rendered |
+
+All four generations produced 11 line centres at 960 × 540 with mean spacing 12.70 px and maximum
+horizontal error 0.28 px or less. The 1024 × 640 Leaf frame measured 15.10 px against 15.09 expected,
+maximum error under 0.37 px. The waypoint centre was within 0.17 px per axis on 26.1.2 and 26.4.1.
+The measurements describe these frames only. The 26.2 and 26.4.1 live checks preceded the final
+Adventure and session fixes. The final runtime was exercised on 26.1.2 and 26.3.
+
+These are software rendering results. Patch releases 26.1, 26.1.1 and 26.4 have offline checks only.
+The TunaCan shader snippets were registered by a test plugin. The complete consumer UI, physical
+GPUs, modded clients, live Bedrock translation and production concurrency still need independent
+testing. Use a backend-visible protocol and Bedrock provider. A proxy that hides these details
+prevents reliable detection. CraftEngine advertised only 97.1 on the test server. Check the final
+merged metadata before offering it across versions. The standalone Glyph ZIP was used with ViaVersion.
