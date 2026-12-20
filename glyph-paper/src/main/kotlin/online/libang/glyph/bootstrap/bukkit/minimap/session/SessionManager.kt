@@ -325,7 +325,7 @@ class SessionManager(private val plugin: MinimapRuntime) : Listener {
                 .font(markerFont).color(TextColor.color(MapCodec.markerColor(x, z, scale))))
             n++
         }
-        val markers: Component = if (n == 0) Component.text(" ") else text.build()
+        val markers: Component = if (n == 0) Component.text(" ") else text.asComponent()
         val self = Component.text(MapCodec.markerChar(MapCodec.SELF_ICON, scale, rotate, def).toString()).font(markerFont).color(TextColor.color(0xFFFFFF))
         s.hasFarMarker = far
         // Integrations may call refresh() often (moving party members): identical text is not re-sent.
