@@ -1,0 +1,17 @@
+package online.libang.glyph.bootstrap.bukkit
+
+import kr.toxicity.hud.api.bukkit.nms.NMSVersion
+import kr.toxicity.hud.api.version.MinecraftVersion
+import kotlin.test.*
+
+class ServerVersionTest {
+    @Test fun `stable server versions resolve exactly and do not guess future adapters`() {
+        val versions = listOf("26.1", "26.1.1", "26.1.2", "26.2", "26.3", "26.4", "26.4.1")
+        val formats = listOf(84, 84, 84, 88, 97, 104, 104)
+        assertEquals(formats, versions.map { serverVersion(MinecraftVersion.of(it))?.metaVersion })
+        assertEquals(MinecraftVersion.V26_4_1, MinecraftVersion.LATEST)
+        assertEquals(NMSVersion.V26_R4, serverVersion(MinecraftVersion.of("26.4.1")))
+        assertNull(serverVersion(MinecraftVersion.of("26.4.2")))
+        assertNull(serverVersion(MinecraftVersion.of("26.5")))
+    }
+}

@@ -11,7 +11,8 @@ enum class PackOverlay(
 ) {
     V26_1("glyph_26_1", 84, 87, ShaderClient.V26_1),
     V26_2("glyph_26_2", 88, 96, ShaderClient.V26_2),
-    V26_3("glyph_26_3", 97, 97, ShaderClient.V26_3)
+    V26_3("glyph_26_3", 97, 97, ShaderClient.V26_3),
+    V26_4("glyph_26_4", 104, 104, ShaderClient.V26_4)
     ;
     fun loadAssets() {
         PLUGIN.loadAssets(overlayName) { n, i ->

@@ -29,3 +29,11 @@ object Shader263Backend : ShaderBackend {
     override fun lines(type: ShaderType): List<String> = templateLines(type, "shaders/26.3", "shader/26.3/",
         if (type == ShaderType.TEXT_VERTEX) ShaderTemplateStore.previous263VertexHashes else ShaderTemplateStore.previous263FragmentHashes)
 }
+
+// Both generations have the same vertex inputs. Seed a separate user template from the bundled
+// vertex source, never from the user's potentially customized 26.3 file.
+object Shader264Backend : ShaderBackend {
+    override val shaderVersion = 5
+    override fun lines(type: ShaderType): List<String> = templateLines(type, "shaders/26.4",
+        if (type == ShaderType.TEXT_VERTEX) "shader/26.3/" else "shader/26.4/", emptySet())
+}

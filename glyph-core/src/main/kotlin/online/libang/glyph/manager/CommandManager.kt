@@ -744,7 +744,7 @@ object CommandManager : GlyphManager {
                 .permission("glyph.shader")
                 .executes(object : CommandListener {
                     private val line = library.registerKey(CommandMessage("glyph.shader.message.line", Component.text("[text]")))
-                    private val invalid = library.registerKey(CommandMessage("glyph.shader.message.invalid", Component.text("Usage: /glyph shader explain <26.1|26.2|26.3> <vertex|fragment> <line>")))
+                    private val invalid = library.registerKey(CommandMessage("glyph.shader.message.invalid", Component.text("Usage: /glyph shader explain <26.1|26.2|26.3|26.4> <vertex|fragment> <line>")))
 
                     //Shader status
                     @Command

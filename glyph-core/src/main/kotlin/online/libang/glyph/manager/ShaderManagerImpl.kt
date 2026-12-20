@@ -11,6 +11,7 @@ import online.libang.glyph.resource.GlobalResource
 import online.libang.glyph.api.shader.ShaderClient
 import online.libang.glyph.shader.HudShader
 import online.libang.glyph.shader.Shader263Backend
+import online.libang.glyph.shader.Shader264Backend
 import online.libang.glyph.shader.Shader26LegacyBackend
 import online.libang.glyph.shader.ShaderBackend
 import online.libang.glyph.shader.ShaderFeatures
@@ -207,6 +208,7 @@ object ShaderManagerImpl : GlyphManager, ShaderManager {
 
     private fun loadShaders(overlay: PackOverlay, ordered: OrderedExtensions): List<Pair<String, ByteArray>> {
         val backend: ShaderBackend = when (overlay) {
+            PackOverlay.V26_4 -> Shader264Backend
             PackOverlay.V26_3 -> Shader263Backend
             else -> Shader26LegacyBackend
         }

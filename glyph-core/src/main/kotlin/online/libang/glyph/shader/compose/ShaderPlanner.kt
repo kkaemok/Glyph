@@ -27,7 +27,7 @@ data class ShaderProfile(
 
     companion object {
         fun of(client: ShaderClient) = when (client) {
-            ShaderClient.V26_3 -> ShaderProfile(client, "#include", true, true, false, false, true, "return color;")
+            ShaderClient.V26_4, ShaderClient.V26_3 -> ShaderProfile(client, "#include", true, true, false, false, true, "return color;")
             else -> ShaderProfile(client, "#moj_import", false, false, true, true, false, "{ fragColor = color; return; }")
         }
     }

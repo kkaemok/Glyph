@@ -21,12 +21,15 @@ output.mkdir(parents=True, exist_ok=True)
 version = args.version
 root = Path(__file__).resolve().parents[2]
 pipeline_constants = {"OIT_WAVELET_RANK": 2, "OIT_COEFF_COUNT": 8, "OIT_COEFF_ATTACHMENT_COUNT": 2}
+modern = version in ("26.4", "26.4.1")
+if modern:
+    pipeline_constants = {"OIT_NUMBER_OF_DEPTH_BINS": 8, "OIT_TRANSMITTANCE_TARGET_COUNT": 2}
 properties, static_scale = {
     "ordinary": (0, False), "wave": (1, False), "rainbow": (2, False), "tiny_rainbow": (4, False),
     "all": (7, True), "static_scale": (0, True), "extensions": (7, True),
 }[args.profile]
 constants = "\n".join(f"#define {k} {v}" for k, v in {
-    "SHADER_VERSION": 4 if version == "26.3" else 3, "HEIGHT_BIT": 13, "MAX_BIT": 10,
+    "SHADER_VERSION": 5 if modern else 4 if version == "26.3" else 3, "HEIGHT_BIT": 13, "MAX_BIT": 10,
     "ADD_OFFSET": 4095, "DEFAULT_OFFSET": 10, "LAYOUT_COUNT": 1,
     # 26.3 RenderPipelines.OIT_SNIPPET / LevelRenderer (wavelet rank 2).
     **pipeline_constants,
@@ -44,12 +47,19 @@ def expand(text):
 
 variants = {"world": [], "gui": ["IS_GUI"], "see_through": ["IS_SEE_THROUGH"],
     "grayscale": ["IS_GUI", "IS_GRAYSCALE"]}
-if version == "26.3":
+if modern or version == "26.3":
     variants.update({"oit_accumulate": ["OIT", "OIT_ACCUMULATE"],
         "oit_depth": ["OIT", "OIT_DEPTH_BOUNDS", "OIT_ALPHA_ONLY"],
         "oit_transmittance": ["OIT", "OIT_TRANSMITTANCE", "OIT_ALPHA_ONLY"]})
+if modern:
+    variants = {k: [d for d in defines if d not in ("IS_GUI", "IS_SEE_THROUGH")] +
+        (["AFFECTED_BY_FOG_AND_LIGHT"] if k == "world" or k.startswith("oit_") else [])
+        for k, defines in variants.items()}
+    variants["world_grayscale"] = ["AFFECTED_BY_FOG_AND_LIGHT", "IS_GRAYSCALE"]
 for suffix in ("vsh", "fsh"):
-    source_path = root / "common-resources" / (f"shader/26.3/text.{suffix}" if version == "26.3" else f"text.{suffix}")
+    source_path = root / "common-resources" / (f"shader/26.3/text.{suffix}" if version == "26.3" or modern else f"text.{suffix}")
+    if modern and suffix == "fsh":
+        source_path = root / "common-resources/shader/26.4/text.fsh"
     if args.template_dir:
         source_path = args.template_dir / f"text.{suffix}"
     for hide in (False, True):

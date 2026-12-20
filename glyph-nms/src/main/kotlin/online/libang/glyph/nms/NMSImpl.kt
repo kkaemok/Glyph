@@ -26,7 +26,7 @@ import java.util.Locale
 import java.util.UUID
 import java.util.concurrent.ConcurrentHashMap
 
-/** Paper/Leaf 26.x internals. One build against the 26.3 dev bundle serves every supported server version. */
+/** Paper/Leaf 26.x internals. One build against the 26.4.1 dev bundle serves every supported server version. */
 class NMSImpl(private val targetVersion: NMSVersion) : NMS {
     companion object {
         private val bossBarMap = ConcurrentHashMap<UUID, online.libang.glyph.transport.paper.BossBarHudTransport>()

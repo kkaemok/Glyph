@@ -27,8 +27,8 @@ public final class ValidatePackMetadata {
         var json = JsonParser.parseString(new String(PackMeta.Companion.getDefault().toByteArray(), StandardCharsets.UTF_8)).getAsJsonObject();
         var supported = PackMetadataSection.CLIENT_TYPE.codec().parse(JsonOps.INSTANCE, json.get("pack")).getOrThrow();
         var overlay = overlays(json);
-        var formats = new int[][]{{84, 0}, {88, 0}, {97, 1}};
-        var expected = new String[]{"glyph_26_1", "glyph_26_2", "glyph_26_3"};
+        var formats = new int[][]{{84, 0}, {88, 0}, {97, 1}, {104, 0}};
+        var expected = new String[]{"glyph_26_1", "glyph_26_2", "glyph_26_3", "glyph_26_4"};
         for (int i = 0; i < formats.length; i++) {
             var format = PackFormat.of(formats[i][0], formats[i][1]);
             var active = overlay.overlaysForVersion(format);

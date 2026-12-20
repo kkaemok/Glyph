@@ -4,5 +4,5 @@ plugins {
 
 dependencies {
     compileOnly(project(":glyph-transport-paper"))
-    paperweight.paperDevBundle(providers.gradleProperty("paperModernVersion").getOrElse("26.3.build.+"))
+    paperweight.paperDevBundle(providers.gradleProperty("paperModernVersion").getOrElse("26.4.1.build.+"))
 }

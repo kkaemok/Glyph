@@ -2,6 +2,11 @@
 #extension GL_ARB_separate_shader_objects : require
 #CreateConstant
 
+// 26.4 uses a single unlit shader for GUI and see-through text. Keep the GUI hook for legacy consumers.
+#if SHADER_VERSION >= 5 && !defined(AFFECTED_BY_FOG_AND_LIGHT)
+#define IS_GUI
+#endif
+
 // Preserve the full environment when another compiler uses this template.
 #ifndef GLYPH_SHADER_PROPERTIES
 #define GLYPH_SHADER_PROPERTIES 7
