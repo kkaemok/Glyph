@@ -59,7 +59,7 @@ class SessionManager(private val plugin: MinimapRuntime) : Listener {
         if (plugin.bukkit.javaClient(player) !in plugin.config.clients) return null
         val world = player.world
         val unsafe = plugin.server.unsafe
-        val ids = CarrierIds(unsafe.nextEntityId(world), unsafe.nextEntityId(world), unsafe.nextEntityId(world), unsafe.nextEntityId(world))
+        val ids = CarrierIds(Nms.nextEntityId(unsafe, world), Nms.nextEntityId(unsafe, world), Nms.nextEntityId(unsafe, world), Nms.nextEntityId(unsafe, world))
         val view = MapView(mapIds.getAndIncrement(), plugin.cache, plugin.stats, plugin.composer, NmsPatchFactory, PlayerSink(player))
         val settings = plugin.settings.load(player)
         val definition = plugin.definition(settings.definition)

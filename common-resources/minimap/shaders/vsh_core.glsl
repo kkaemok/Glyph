@@ -41,6 +41,9 @@ vec3 mm_rect(int d) {
 }
 
 vec4 mm_ndc(vec2 px, float depth) {
+#ifdef MM_FORWARD_DEPTH
+    depth = -depth;
+#endif
     return vec4(px.x / ScreenSize.x * 2.0 - 1.0, 1.0 - px.y / ScreenSize.y * 2.0, depth, 1.0);
 }
 

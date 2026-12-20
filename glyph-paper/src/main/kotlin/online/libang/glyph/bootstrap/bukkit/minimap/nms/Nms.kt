@@ -4,6 +4,8 @@ import io.netty.buffer.Unpooled
 import io.netty.channel.Channel
 import net.kyori.adventure.text.Component
 import org.bukkit.entity.Player
+import org.bukkit.UnsafeValues
+import org.bukkit.World
 import java.lang.invoke.MethodHandle
 import java.lang.invoke.MethodHandles
 import java.lang.reflect.Field
@@ -19,6 +21,7 @@ import java.util.UUID
 object Nms {
     private val lookup = MethodHandles.lookup()
 
+    private lateinit var entityId: MethodHandle
     private lateinit var getHandle: MethodHandle
     private lateinit var playerConnection: Field
     private lateinit var listenerSend: Method
@@ -135,7 +138,9 @@ object Nms {
         itemStackSet = itemStack.getMethod("set", cls("net.minecraft.core.component.DataComponentType"), Any::class.java)
         filledMap = cls("net.minecraft.world.item.Items").getField("FILLED_MAP").get(null)
         mapIdComponent = cls("net.minecraft.core.component.DataComponents").getField("MAP_ID").get(null)
-        val types = cls("net.minecraft.world.entity.EntityTypes")
+        // 26.1 kept the constants on EntityType itself. Do not hide initialization or access errors.
+        val types = try { cls("net.minecraft.world.entity.EntityTypes") } catch (_: ClassNotFoundException) { entityType }
+        entityId = resolveEntityId(UnsafeValues::class.java)
         itemFrameType = types.getField("ITEM_FRAME").get(null)
         textDisplayType = types.getField("TEXT_DISPLAY").get(null)
         vec3Zero = vec3.getField("ZERO").get(null)
@@ -186,6 +191,20 @@ object Nms {
         encodedSizeCodecField = { c -> runCatching { c.getField("STREAM_CODEC").get(null) }.getOrNull() }
         encoder = encode
     }
+
+    // 26.1 allocated from a global counter. Normalize both Paper signatures at startup.
+    internal fun resolveEntityId(owner: Class<*>): MethodHandle {
+        val method = try {
+            owner.getMethod("nextEntityId", World::class.java)
+        } catch (_: NoSuchMethodException) {
+            owner.getMethod("nextEntityId")
+        }
+        require(method.returnType == Int::class.javaPrimitiveType && !java.lang.reflect.Modifier.isStatic(method.modifiers))
+        val handle = lookup.unreflect(method)
+        return if (method.parameterCount == 0) MethodHandles.dropArguments(handle, 1, World::class.java) else handle
+    }
+
+    fun nextEntityId(unsafe: UnsafeValues, world: World): Int = entityId.invoke(unsafe, world) as Int
 
     private lateinit var encoder: Method
 

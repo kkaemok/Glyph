@@ -105,7 +105,7 @@ class MinimapPackTest {
 
     @Test fun `pack files live in the targeted overlays and the configured namespace`() {
         val files = MinimapPack.files("hudns", several, ::resource)
-        val shaders = listOf("glyph_26_2", "glyph_26_3", "glyph_26_4").flatMap { overlay ->
+        val shaders = listOf("glyph_26_1", "glyph_26_2", "glyph_26_3", "glyph_26_4").flatMap { overlay ->
             listOf("config", "palette", "vsh_core", "fsh_core", "layout").map {
                 "$overlay/assets/hudns/shaders/include/minimap/$it.glsl"
             }
@@ -119,7 +119,9 @@ class MinimapPackTest {
         for ((path, bytes) in files) if (path.endsWith(".glsl")) {
             val text = bytes.toString(Charsets.UTF_8)
             assertFalse("<NS:" in text, path)
-            if ("_26_2/" in path) assertFalse("#include" in text)
+            if (path.endsWith("/config.glsl"))
+                assertEquals("_26_1/" in path, "#define MM_FORWARD_DEPTH" in text)
+            if ("_26_1/" in path || "_26_2/" in path) assertFalse("#include" in text)
             else assertFalse("#moj_import" in text)
             Regex("#(?:include|moj_import) <([^>]+)>").findAll(text).forEach { assertTrue(it.groupValues[1].startsWith("hudns:minimap/"), it.value) }
         }
@@ -143,7 +145,7 @@ class MinimapPackTest {
             val ordered = ShaderExtensionRegistry.order(listOf(MinimapPack.extension("glyph")))
             fun prepare(client: ShaderClient) = TextShaderBuild.prepare(ShaderProfile.of(client), templates(client), legacy,
                 setOf("CreateConstant", "CreateLayout"), ordered, includes, false)
-            for (client in listOf(ShaderClient.V26_2, ShaderClient.V26_3, ShaderClient.V26_4)) {
+            for (client in ShaderClient.entries) {
                 val build = prepare(client)
                 assertEquals(emptyList(), build.plan.diagnostics.filter { it.level != ShaderDiagnostic.Level.INFO }, "diagnostics")
                 assertEquals(listOf(4, 5, 6, 7, 8), build.plan.extensions.single().varyings.map { it.location })

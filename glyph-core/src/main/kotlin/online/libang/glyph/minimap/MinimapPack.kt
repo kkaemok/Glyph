@@ -29,7 +29,7 @@ object MinimapPack {
     val EXTENSION_KEY: Key = Key.key("glyph", "minimap")
     /** The standalone DongwonMinimap plugin's extension: both draw the same carriers, so only one may run. */
     val STANDALONE_KEY: Key = Key.key("dongwon_minimap", "minimap")
-    private val overlays = listOf(PackOverlay.V26_2, PackOverlay.V26_3, PackOverlay.V26_4)
+    private val overlays = PackOverlay.entries
     val INCLUDES = listOf("config.glsl", "palette.glsl", "vsh_core.glsl", "fsh_core.glsl")
     const val FONT = "minimap_markers"
     /** Marker art bundled with Glyph; also copied to `assets/minimap/markers.png` on first run. */
@@ -65,6 +65,10 @@ object MinimapPack {
             val legacy = source.replace("#include <", "#moj_import <").toByteArray()
             for (overlay in overlays) {
                 out[includePath(overlay, namespace, name)] = when (overlay) {
+                    // 26.1 tests LESS_OR_EQUAL, 26.2+ use reversed depth. Keep marker offsets
+                    // on the near side of the map in both conventions.
+                    PackOverlay.V26_1 -> if (name == "config.glsl")
+                        "#define MM_FORWARD_DEPTH\n".toByteArray() + legacy else legacy
                     PackOverlay.V26_2 -> legacy
                     else -> modern
                 }
