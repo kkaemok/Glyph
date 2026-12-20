@@ -2,9 +2,18 @@ package online.libang.glyph.bootstrap.bukkit
 
 import kr.toxicity.hud.api.bukkit.nms.NMSVersion
 import kr.toxicity.hud.api.version.MinecraftVersion
+import online.libang.glyph.api.shader.ShaderClient
 import kotlin.test.*
 
 class ServerVersionTest {
+    @Test fun `Bedrock and unknown clients never reach null rejecting pack sets`() {
+        val included = java.util.Set.copyOf(listOf(ShaderClient.V26_1, ShaderClient.V26_3, ShaderClient.V26_4))
+        assertFalse(included.supportsClient(null))
+        assertFalse(included.supportsClient(shaderClient(780)))
+        assertFalse(included.supportsClient(shaderClient(776)))
+        assertTrue(included.supportsClient(shaderClient(779)))
+    }
+
     @Test fun `stable Java protocols select a shader generation independently of the server`() {
         assertEquals(listOf(null, "V26_1", "V26_2", "V26_3", "V26_4", "V26_4", null),
             (774..780).map { shaderClient(it)?.name })

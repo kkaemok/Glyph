@@ -299,7 +299,7 @@ class BukkitBootstrapImpl : BukkitBootstrap, online.libang.glyph.api.GlyphBootst
     }
     override fun postEffects(player: HudPlayer): online.libang.glyph.api.effect.PostEffects =
         if (minecraftVersion >= MinecraftVersion.V26_3 &&
-            javaClient(player.handle() as Player) in POST_EFFECT_CLIENTS)
+            POST_EFFECT_CLIENTS.supportsClient(javaClient(player.handle() as Player)))
             online.libang.glyph.bootstrap.bukkit.effect.PaperPostEffects(player.handle() as Player)
         else online.libang.glyph.api.effect.PostEffects.unsupported()
     override fun sendResourcePack() {

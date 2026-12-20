@@ -28,3 +28,7 @@ internal fun shaderClient(protocol: Int): ShaderClient? = when (protocol) {
     778, 779 -> ShaderClient.V26_4
     else -> null
 }
+
+// Shader build results use Set.copyOf, whose contains(null) throws on the JDK.
+internal fun Set<ShaderClient>.supportsClient(client: ShaderClient?): Boolean =
+    client != null && client in this
