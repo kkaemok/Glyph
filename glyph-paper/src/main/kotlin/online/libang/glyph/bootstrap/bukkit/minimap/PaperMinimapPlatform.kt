@@ -74,7 +74,8 @@ class PaperMinimapPlatform(
         // Worker pools and connection handlers are created once per runtime: changing them needs a fresh one.
         val restart = current != null && current.cfg.let {
             it.workerThreads != config.settings.workerThreads || it.workerQueue != config.settings.workerQueue ||
-                it.passengerGuard != config.settings.passengerGuard || current.config.clients != config.clients
+                it.passengerGuard != config.settings.passengerGuard || it.waitForPack != config.settings.waitForPack ||
+                current.config.clients != config.clients
         }
         if (current != null && !restart) {
             current.reconfigure(config)

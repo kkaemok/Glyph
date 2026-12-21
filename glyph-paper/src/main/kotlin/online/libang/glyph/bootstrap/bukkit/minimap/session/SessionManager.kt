@@ -85,8 +85,8 @@ class SessionManager(private val plugin: MinimapRuntime) : Listener {
             PackWait.NONE -> { s.packReady = true; toWaitSpawn(s, cfg.startDelayTicks, "$why; no pack wait") }
             else -> {
                 // A self-hosted ZIP is offered during play. Silence can mean an unanswered prompt.
-                s.noPackUntil = if (ConfigManagerImpl.enableSelfHost && ConfigManagerImpl.packType == PackType.ZIP)
-                    Long.MAX_VALUE else tick + cfg.noPackGraceTicks
+                val hosted = ConfigManagerImpl.enableSelfHost && ConfigManagerImpl.packType == PackType.ZIP
+                s.noPackUntil = if (cfg.waitForPack.allowsGrace(hosted)) tick + cfg.noPackGraceTicks else Long.MAX_VALUE
                 s.packDeadline = tick + cfg.packTimeoutSeconds * 20L
                 setState(s, LifeState.WAIT_PACK, why)
             }
@@ -389,9 +389,12 @@ class SessionManager(private val plugin: MinimapRuntime) : Listener {
             else -> { // DECLINED, FAILED_DOWNLOAD, INVALID_URL, FAILED_RELOAD, DISCARDED
                 s.packsPending -= e.id
                 if (e.status != Status.DISCARDED) s.packReady = false
-                if (s.state == LifeState.WAIT_PACK && s.packsPending.isEmpty()) {
-                    if (s.packReady && e.status == Status.DISCARDED) toWaitSpawn(s, cfg.startDelayTicks, "pack discarded, previous pack still applied")
-                    else setState(s, LifeState.SUSPENDED, "resource pack ${e.status.name.lowercase()}")
+                // DECLINED and INVALID_URL can arrive without a preceding ACCEPTED.
+                if (s.state.shouldSuspendAfterFailure(s.packReady, s.packsPending.isNotEmpty())) {
+                    if (s.state == LifeState.ACTIVE) despawn(s, "resource pack failed")
+                    setState(s, LifeState.SUSPENDED, "resource pack ${e.status.name.lowercase()}")
+                } else if (s.state == LifeState.WAIT_PACK && s.packReady && s.packsPending.isEmpty()) {
+                    toWaitSpawn(s, cfg.startDelayTicks, "pack discarded, previous pack still applied")
                 }
             }
         }
@@ -416,18 +419,24 @@ class SessionManager(private val plugin: MinimapRuntime) : Listener {
         val s = get(e.player) ?: return
         s.log(tick, "world", "${e.from.name} -> ${e.player.world.name}")
         s.providersStale = true
-        if (e.player.world.name in cfg.disabledWorlds) {
+        if (reconcileWorld(s)) return
+        // A dimension change gives the client a new level without our entities.
+        scheduleRespawn(s, "world change")
+    }
+
+    /** Re-evaluate the same world restriction on a configuration reload and on a dimension change. */
+    fun reconcileWorld(s: PlayerSession): Boolean {
+        if (s.player.world.name in cfg.disabledWorlds) {
             if (s.state == LifeState.ACTIVE) despawn(s, "disabled world")
-            if (s.state != LifeState.OFF) setState(s, LifeState.SUSPENDED, "world ${e.player.world.name} disabled")
-            return
+            if (s.state != LifeState.OFF) setState(s, LifeState.SUSPENDED, "world ${s.player.world.name} disabled")
+            return true
         }
         if (s.state == LifeState.SUSPENDED && s.reason.startsWith("world ")) {
             if (s.packReady && s.packsPending.isEmpty()) toWaitSpawn(s, cfg.startDelayTicks, "left disabled world")
             else beginPackWait(s, "left disabled world")
-            return
+            return true
         }
-        // A dimension change gives the client a new level without our entities.
-        scheduleRespawn(s, "world change")
+        return false
     }
 
     @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
@@ -500,6 +509,11 @@ class SessionManager(private val plugin: MinimapRuntime) : Listener {
         const val MAP_ID_BASE = 1_900_000_000
     }
 }
+
+internal fun PackWait.allowsGrace(selfHosted: Boolean) = this == PackWait.GLYPH && !selfHosted
+
+internal fun LifeState.shouldSuspendAfterFailure(ready: Boolean, pending: Boolean) =
+    !ready && !pending && (this == LifeState.WAIT_PACK || this == LifeState.WAIT_SPAWN || this == LifeState.ACTIVE)
 
 object NmsPatchFactory : PatchFactory {
     override fun patch(mapId: Int, x: Int, y: Int, w: Int, h: Int, data: ByteArray): Any = Nms.mapPatch(mapId, x, y, w, h, data)

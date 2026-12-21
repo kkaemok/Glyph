@@ -93,6 +93,7 @@ class MinimapRuntime(val bukkit: BukkitBootstrapImpl, config: MinimapConfig, val
         config = next
         cfg = next.settings
         for (s in sessions.all) {
+            sessions.reconcileWorld(s)
             val d = definition(s.definition.name)
             if (d != s.definition) sessions.setDefinition(s, d, save = false)
             s.markersDirty = true
