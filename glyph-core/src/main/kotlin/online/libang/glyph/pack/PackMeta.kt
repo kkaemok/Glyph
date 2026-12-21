@@ -148,6 +148,8 @@ data class PackMeta(
             )
         }
 
+        fun appliesTo(format: VersionFormat): Boolean = format >= lowerBound() && format <= upperBound()
+
         private fun lowerBound() = minFormat ?: VersionFormat(supportedFormats?.min ?: packFormat)
         private fun upperBound() = maxFormat ?: VersionFormat(supportedFormats?.max ?: packFormat, Int.MAX_VALUE)
     }

@@ -97,8 +97,11 @@ These are software rendering results. Patch releases 26.1, 26.1.1 and 26.4 have 
 The TunaCan shader snippets were registered by a test plugin. The complete consumer UI, physical
 GPUs, modded clients, live Bedrock translation and production concurrency still need independent
 testing. Use a backend-visible protocol and Bedrock provider. A proxy that hides these details
-prevents reliable detection. CraftEngine advertised only 97.1 on the test server. Check the final
-merged metadata before offering it across versions. The standalone Glyph ZIP was used with ViaVersion.
+prevents reliable detection. CraftEngine 26.11 derives the final pack bounds from
+`resource-pack.supported-version`. On 26.3 its default `min: server` and `max: latest` both select 97.1.
+Even if all four overlays survive, that root range excludes the other three stable formats. Inspect
+the final ZIP with Glyph after generation. This CraftEngine build only knows versions through 26.3.
+Use a compatible assembler for a mixed fleet. The standalone Glyph ZIP was used with ViaVersion.
 
 An additional 26.4.1 Vulkan pass on Paper 79 exercised the external boss bar, compass pointer,
 invert effect and stock entity health popup. The popup uses the entity_attack trigger. Adding it

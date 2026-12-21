@@ -25,7 +25,7 @@ object ExternalPackInspection {
      * @param paths every file path in the inspected pack
      * @param read reads one file of the inspected pack, or null if it cannot be read
      * @param expected Glyph's composed core shaders, from [glyphShaders]
-     * @param overlays Glyph's overlays and the lowest format each must apply to
+     * @param overlays Glyph's overlays and the stable client format each must apply to
      */
     fun inspect(
         paths: Collection<String>,
@@ -42,6 +42,9 @@ object ExternalPackInspection {
         else {
             val declared = meta.overlays?.entries.orEmpty().associateBy { it.directory }
             for ((directory, format) in overlays.toSortedMap()) {
+                if (!meta.pack.appliesTo(format)) {
+                    warn("pack.mcmeta excludes format ${format.major}.${format.minor} required by '$directory'.")
+                }
                 val entry = declared[directory]
                 when {
                     entry == null -> warn("overlay '$directory' is not declared in pack.mcmeta; its shaders are inactive.")
@@ -73,9 +76,11 @@ object ExternalPackInspection {
         return findings
     }
 
-    /** Glyph's overlays and the lowest format each serves. */
+    /** Glyph's overlays and their stable client formats. The 26.3 client uses 97.1 even though its overlay starts at 97.0. */
     fun glyphOverlays(): Map<String, PackMeta.VersionFormat> =
-        PackOverlay.entries.associate { it.overlayName to PackMeta.VersionFormat(it.minVersion) }
+        PackOverlay.entries.associate {
+            it.overlayName to PackMeta.VersionFormat(it.minVersion, if (it == PackOverlay.V26_3) 1 else 0)
+        }
 
     /**
      * Inspects a ZIP file or a pack folder, opened read-only.
