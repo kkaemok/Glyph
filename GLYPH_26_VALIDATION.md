@@ -108,3 +108,31 @@ invert effect and stock entity health popup. The popup uses the entity_attack tr
 as a persistent object also requests an empty update each frame, which has no entity. Glyph now
 retires that invalid iterator and leaves the player's registration and real trigger intact. Test
 both /glyph popup add and an actual entity hit. The health text and portrait require the latter.
+
+## Separate performance investigations
+
+These follow-ups concern the Paper 26.3 build 277 synthetic workload with a counting sink.
+It excludes network encoding and delivery. Neither finding establishes a new regression.
+
+### 100-viewer latency tail
+
+The three paired launches per build comparing aa12789c to feef18b5 gave a 127.38 → 122.56 µs
+mean and 821.77 → 861.72 µs p99 per update tick. The separate reverse-order pair against 23e3ecd9
+gave a 110.11 → 119.71 µs mean and 526.11 → 836.88 µs p99. Six candidate updates exceeded
+1 ms. Four had no recorded context switch. The largest used 4.317 ms of thread CPU without an
+overlapping recorded GC pause or long compilation. That sample cannot identify the responsible method.
+
+Test whether rare on-CPU work clusters at a particular update stage. Capture stage timings and
+CPU samples on slow ticks in a dedicated 100-viewer comparison, retaining allocation, GC, JIT
+and context-switch data. Check reproducibility across JVMs before changing the update loop.
+
+### Terrain cache key distribution
+
+All eight recordings sampled reflection allocations on the composer under TerrainCache.Sampler.tile,
+ConcurrentHashMap.TreeBin.find and comparableClassFor. The packed Long key hashes X XOR Z, so
+equal-coordinate chunks share a hash of zero. The cache and update code matched across builds.
+This shared worker-side observation does not explain server-thread tail latency.
+
+Test the effect of key distribution with equal-size diagonal, axial and representative chunk traces
+at a fixed hit rate. Measure tree-bin frequency, bytes per lookup and CPU per sample. Verify coordinate
+round trips including negative extremes and check real-world prevalence before proposing a key change.
