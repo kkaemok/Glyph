@@ -57,9 +57,7 @@ class PlayerSession(
     var startAt = 0L
     var noPackUntil = 0L
     var packDeadline = 0L
-    var packReady = false
-    var sawPackStatus = false
-    val packsPending = HashSet<UUID>()
+    internal val packs = PackTracker()
 
     var respawnAt = -1L
     var respawnReason = ""

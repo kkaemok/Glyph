@@ -47,8 +47,16 @@ players and clients whose overlay rejected the extension receive no sessions or 
 
 In the default pack wait mode a self-hosted ZIP requires a successful client status. The grace period
 applies to packs supplied outside Glyph where the client may already have loaded one during configuration.
-In `any` mode a play-phase load must be confirmed, even for externally supplied packs. Use `glyph`
-for delivery during configuration. Changes to the wait mode restart the minimap, and reloading the
+In `any` mode Glyph waits for all observed play-phase requests. An external pack must report
+`ACCEPTED` or `DOWNLOADED` before success. A self-hosted ZIP also requires Glyph's own success.
+A failure blocks carriers until that same pack UUID is retried and loads successfully. A discarded
+replacement may leave an already applied pack usable. A discard cannot clear a failure. Keep pack
+UUIDs stable across retries. After more than 128 unresolved IDs the session stays suspended until
+reconnect. The debug command reports pending and failed counts.
+
+An external sender must ensure the observed pack contains the minimap shaders. A status event
+identifies a pack UUID and conveys no information about its contents. Use `glyph` for delivery during
+configuration. Changes to the wait mode restart the minimap, and reloading the
 disabled world list immediately updates online sessions.
 See [the verification matrix](GLYPH_26_VALIDATION.md) for the limits of these checks.
 

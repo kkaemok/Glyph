@@ -42,7 +42,8 @@ lifecycle:
   # after the client has loaded a pack containing those shaders.
   #   glyph - wait for the self-hosted ZIP to load. With external delivery and no status during the grace
   #           period, assume the pack was applied at configuration
-  #   any   - wait for any pack sent during play
+  #   any   - wait for all observed play-phase requests, including the self-hosted ZIP when enabled.
+  #           A failed pack needs a successful retry with the same UUID
   #   none  - start after start-delay-ticks
   wait-for-pack: glyph
   no-pack-grace-ticks: 60

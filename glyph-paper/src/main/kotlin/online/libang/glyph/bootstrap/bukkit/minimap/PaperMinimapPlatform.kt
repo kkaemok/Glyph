@@ -117,7 +117,7 @@ class PaperMinimapPlatform(
         val (_, s) = session(player) ?: return listOf("${player.name()} has no minimap session.")
         val v = s.view
         return listOf("${s.player.name}: ${s.state} (${s.reason}) enabled=${s.enabled} minimap=${s.definition.name}(${s.definition.index}) " +
-            "packReady=${s.packReady} pending=${s.packsPending.size} respawns=${s.respawns} map=${v.mapId} window=${v.cU},${v.cV} " +
+            "packReady=${s.packs.ready} pending=${s.packs.pendingCount} failed=${s.packs.failedCount} respawns=${s.respawns} map=${v.mapId} window=${v.cU},${v.cV} " +
             "zoom=${v.scaleExp} rotate=${v.rotate} guard=${s.guardRiders.size} vehicle=${s.vehicleId} ids=${s.ids.all.joinToString(",")}") +
             s.history.lines().takeLast(lines.coerceIn(1, 4096)).map { "  $it" }
     }
