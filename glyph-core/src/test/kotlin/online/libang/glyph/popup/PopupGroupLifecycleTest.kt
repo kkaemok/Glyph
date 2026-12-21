@@ -12,6 +12,10 @@ import java.util.concurrent.TimeUnit
 import kotlin.test.*
 
 class PopupGroupLifecycleTest {
+    @Test fun `layout follows priority changes and restores the group slot when cleared`() {
+        assertEquals(listOf(1, 2, 0, 1), listOf(-1, 30, 0, -1).map { popupLayoutIndex(1, it, 2) })
+    }
+
     private val groups = ConcurrentHashMap<String, PopupIteratorGroup>()
 
     @Test fun `render cannot see an empty group while an async popup is being published`() {

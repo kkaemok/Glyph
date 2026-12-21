@@ -29,7 +29,7 @@ class PopupIteratorImpl(
     private val save: Boolean,
     private val push: Boolean,
     private val alwaysCheckCondition: Boolean,
-    private var value: Int,
+    @Volatile private var value: Int,
     private val condition: () -> Boolean,
     private val removeTask: () -> Unit,
 ) : PopupIterator {
@@ -72,9 +72,10 @@ class PopupIteratorImpl(
     private var _i = -1
     private var _mapper = emptyList<Runner<WidthComponent>>()
     override fun next(): List<WidthComponent> {
-        if (_i != i) {
+        val layoutIndex = popupLayoutIndex(i, value, maxIndex)
+        if (_i != layoutIndex) {
             try {
-                refreshMapper()
+                refreshMapper(layoutIndex)
             } catch (missing: MissingPopupEvent) {
                 // Persistent popup suppliers call show(EMPTY) every frame. Keep membership
                 // and real triggers, but stop retrying this invalid binding until re-added.
@@ -83,7 +84,7 @@ class PopupIteratorImpl(
                 }
                 throw missing
             }
-            _i = i
+            _i = layoutIndex
         }
         val r = _mapper.map {
             it()
@@ -101,7 +102,6 @@ class PopupIteratorImpl(
     override fun getPriority(): Int = value
     override fun setPriority(priority: Int) {
         value = priority
-        if (value >= 0) refreshMapper()
     }
     override fun name(): String = name
     override fun equals(other: Any?): Boolean {
@@ -121,12 +121,16 @@ class PopupIteratorImpl(
         return i.compareTo(other.index)
     }
 
-    private fun refreshMapper() {
+    private fun refreshMapper(layoutIndex: Int) {
         _mapper = valueMap.map {
             runByTick(parent.tick(), when (parent.frameType()) {
                 GLOBAL -> { { player.tick } }
                 LOCAL -> { { tick } }
-            }, it(player, if (value >= 0) value else i))
+            }, it(player, layoutIndex))
         }
     }
 }
+
+// A configured placeholder may exceed the layout count. Negative priorities restore the group slot.
+internal fun popupLayoutIndex(slot: Int, priority: Int, maxIndex: Int) =
+    if (priority < 0) slot else priority.coerceAtMost(maxIndex)
