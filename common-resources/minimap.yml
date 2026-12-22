@@ -1,4 +1,4 @@
-# Glyph's built-in minimap (GLYPH_MINIMAP.md). Runs on Paper 26.3 only and is off by default: while disabled it adds
+# Glyph's built-in minimap (GLYPH_MINIMAP.md). Targets Paper 26.1 through 26.4.1 and is off by default: while disabled it adds
 # nothing to the resource pack and uses no server resources. Appearance and position are set per minimap in the
 # "minimaps" folder, like compasses; this file holds the runtime settings. Changes apply on /glyph reload.
 enabled: false
@@ -40,9 +40,10 @@ terrain:
 lifecycle:
   # The minimap is drawn by entities that only the pack's shaders turn into a minimap, so they are created only
   # after the client has loaded a pack containing those shaders.
-  #   glyph - wait for Glyph's own pack; if no pack is offered during play within no-pack-grace-ticks, assume it was
-  #           applied at configuration (Glyph's default delivery)
-  #   any   - wait for any pack sent during play
+  #   glyph - wait for the self-hosted ZIP to load. With external delivery and no status during the grace
+  #           period, assume the pack was applied at configuration
+  #   any   - wait for all observed play-phase requests, including the self-hosted ZIP when enabled.
+  #           A failed pack needs a successful retry with the same UUID
   #   none  - start after start-delay-ticks
   wait-for-pack: glyph
   no-pack-grace-ticks: 60

@@ -88,8 +88,13 @@ class PopupIteratorGroupImpl : PopupIteratorGroup {
                 (if (next.index > next.maxIndex) {
                     !next.canSave() || (next.alwaysCheckCondition() && !next.available())
                 } else if (checkCondition(next)) {
-                    result += next.next()
-                    false
+                    try {
+                        result += next.next()
+                        false
+                    } catch (_: MissingPopupEvent) {
+                        // Release this slot and its key without aborting the rest of the HUD.
+                        true
+                    }
                 } else true).apply {
                     if (this) {
                         next.remove()

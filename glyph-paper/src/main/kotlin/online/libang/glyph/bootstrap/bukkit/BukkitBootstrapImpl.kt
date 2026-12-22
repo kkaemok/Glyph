@@ -18,6 +18,7 @@ import kr.toxicity.hud.api.placeholder.HudPlaceholder
 import kr.toxicity.hud.api.player.HudPlayer
 import kr.toxicity.hud.api.scheduler.HudScheduler
 import kr.toxicity.hud.api.version.MinecraftVersion
+import online.libang.glyph.api.shader.ShaderClient
 import online.libang.glyph.bedrock.FloodgateAdapter
 import online.libang.glyph.bedrock.GeyserAdapter
 import online.libang.glyph.bootstrap.bukkit.manager.CompatibilityManager
@@ -144,11 +145,11 @@ class BukkitBootstrapImpl : BukkitBootstrap, online.libang.glyph.api.GlyphBootst
 
     private val bedrockAdapter by lazy {
         Bukkit.getPluginManager().run {
-            if (isPluginEnabled("Geyser-Spigot")) {
-                GeyserAdapter()
-            } else if (isPluginEnabled("floodgate")) {
-                FloodgateAdapter()
-            } else BedrockAdapter { false }
+            val geyser = if (isPluginEnabled("Geyser-Spigot")) GeyserAdapter() else null
+            val floodgate = if (isPluginEnabled("floodgate")) FloodgateAdapter() else null
+            BedrockAdapter { id ->
+                geyser?.isBedrockPlayer(id) == true || floodgate?.isBedrockPlayer(id) == true
+            }
         }
     }
 
@@ -166,19 +167,11 @@ class BukkitBootstrapImpl : BukkitBootstrap, online.libang.glyph.api.GlyphBootst
 
     override fun onLoad() {
         val pluginManager = Bukkit.getPluginManager()
-        val nmsVersion = when (minecraftVersion) {
-            MinecraftVersion.V26_3 -> NMSVersion.V26_R3
-            MinecraftVersion.V26_2 -> NMSVersion.V26_R2
-            MinecraftVersion.V26_1, MinecraftVersion.V26_1_1, MinecraftVersion.V26_1_2 -> NMSVersion.V26_R1
-            else -> null
-        }
+        val nmsVersion = serverVersion(minecraftVersion)
         if (nmsVersion == null) {
             warn("Unsupported minecraft version: $minecraftVersion")
             pluginManager.disablePlugin(this)
             return
-        }
-        if (nmsVersion != NMSVersion.V26_R3) {
-            warn("Glyph 2.0 targets Paper and Leaf 26.3.x. $minecraftVersion is not tested; please update the server.")
         }
         nms = online.libang.glyph.nms.NMSImpl(nmsVersion)
         nms.registerCommand(CommandManager.module)
@@ -235,7 +228,7 @@ class BukkitBootstrapImpl : BukkitBootstrap, online.libang.glyph.api.GlyphBootst
         latest = handleLatestVersion()
         // The built-in minimap; it starts only when minimap.yml enables it (GLYPH_MINIMAP.md).
         online.libang.glyph.manager.MinimapManagerImpl.platform = online.libang.glyph.bootstrap.bukkit.minimap.PaperMinimapPlatform(
-            this, minecraftVersion == MinecraftVersion.V26_3, isFolia)
+            this, nms.version, isFolia)
         core.start()
         registerListener(object : Listener {
             @EventHandler
@@ -305,7 +298,8 @@ class BukkitBootstrapImpl : BukkitBootstrap, online.libang.glyph.api.GlyphBootst
         player.scheduler.run(this, { player.sendResourcePacks(request) }, null)
     }
     override fun postEffects(player: HudPlayer): online.libang.glyph.api.effect.PostEffects =
-        if (minecraftVersion >= MinecraftVersion.V26_3)
+        if (minecraftVersion >= MinecraftVersion.V26_3 &&
+            POST_EFFECT_CLIENTS.supportsClient(javaClient(player.handle() as Player)))
             online.libang.glyph.bootstrap.bukkit.effect.PaperPostEffects(player.handle() as Player)
         else online.libang.glyph.api.effect.PostEffects.unsupported()
     override fun sendResourcePack() {
@@ -331,3 +325,14 @@ class BukkitBootstrapImpl : BukkitBootstrap, online.libang.glyph.api.GlyphBootst
         return javaClass.classLoader as java.net.URLClassLoader
     }
 }
+
+
+internal fun serverVersion(version: MinecraftVersion): NMSVersion? = when (version) {
+    MinecraftVersion.V26_4, MinecraftVersion.V26_4_1 -> NMSVersion.V26_R4
+    MinecraftVersion.V26_3 -> NMSVersion.V26_R3
+    MinecraftVersion.V26_2 -> NMSVersion.V26_R2
+    MinecraftVersion.V26_1, MinecraftVersion.V26_1_1, MinecraftVersion.V26_1_2 -> NMSVersion.V26_R1
+    else -> null
+}
+
+private val POST_EFFECT_CLIENTS = setOf(ShaderClient.V26_3, ShaderClient.V26_4)

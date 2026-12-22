@@ -25,9 +25,8 @@ public record MinecraftVersion(int first, int second, int third) implements Comp
         return COMPARATOR.compare(this, o);
     }
 
-    /**
-     * 26.2
-     */
+    public static final MinecraftVersion V26_4_1 = new MinecraftVersion(26, 4, 1);
+    public static final MinecraftVersion V26_4 = new MinecraftVersion(26, 4, 0);
     public static final MinecraftVersion V26_3 = new MinecraftVersion(26, 3, 0);
     public static final MinecraftVersion V26_2 = new MinecraftVersion(26, 2, 0);
     /**
@@ -94,7 +93,7 @@ public record MinecraftVersion(int first, int second, int third) implements Comp
     /**
      * Latest
      */
-    public static final MinecraftVersion LATEST = V26_2;
+    public static final MinecraftVersion LATEST = V26_4_1;
 
     /**
      * Parses version from string

@@ -3,6 +3,7 @@ package online.libang.glyph.minimap
 import kr.toxicity.hud.api.player.HudPlayer
 import net.kyori.adventure.key.Key
 import online.libang.glyph.api.minimap.Waypoint
+import online.libang.glyph.api.shader.ShaderClient
 
 /**
  * The platform side of the minimap: terrain sampling, carriers and packets. Only the Paper bootstrap provides one,
@@ -42,7 +43,12 @@ interface MinimapPlatform {
 }
 
 /** What one reload configured: runtime settings and the definitions the pack was built with, in index order. */
-data class MinimapConfig(val settings: MinimapSettings, val definitions: List<MinimapDefinition>, val namespace: String) {
+data class MinimapConfig(
+    val settings: MinimapSettings,
+    val definitions: List<MinimapDefinition>,
+    val namespace: String,
+    val clients: Set<ShaderClient> = emptySet(),
+) {
     val byName: Map<String, MinimapDefinition> = definitions.associateBy { it.name }
 
     /** The definition named by `default-minimap`, else the first marked `default: true`, else the first by name. */

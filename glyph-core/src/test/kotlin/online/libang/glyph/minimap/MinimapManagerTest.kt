@@ -6,6 +6,10 @@ import kr.toxicity.hud.api.player.HudPlayer
 import kr.toxicity.hud.api.plugin.ReloadInfo
 import kr.toxicity.hud.api.plugin.ReloadState
 import online.libang.glyph.api.Glyph
+import online.libang.glyph.api.shader.ShaderClient
+import online.libang.glyph.shader.compose.ShaderPlan
+import online.libang.glyph.shader.compose.ShaderPlanner
+import online.libang.glyph.shader.compose.ShaderProfile
 import online.libang.glyph.api.GlyphBootstrap
 import online.libang.glyph.api.GlyphLogger
 import online.libang.glyph.manager.MinimapManagerImpl
@@ -152,6 +156,30 @@ class MinimapManagerTest {
         assertFalse(reload())
         assertEquals(emptySet(), minimapTasks())
         assertTrue(platform.stops > 0)
+    }
+
+    @Test fun `a mixed server opens sessions only for overlays that included the minimap`() {
+        reload()
+        enable()
+        MinimapManagerImpl.preReload()
+        MinimapManagerImpl.load(folder, info)
+        val registry = ShaderManagerImpl.shaders
+        val ordered = registry.ordered()
+        val clients = setOf(ShaderClient.V26_1, ShaderClient.V26_4)
+        registry.stage(ShaderClient.entries.map {
+            val profile = ShaderProfile.of(it)
+            if (it in clients) ShaderPlanner.plan(ordered, profile) else ShaderPlan.empty(profile)
+        }, ordered)
+        registry.publish()
+        endTasks.forEach { it.accept(ReloadState.Success(emptyMap(), null, 0)) }
+        assertEquals(clients, platform.applied.single().clients)
+        MinimapManagerImpl.preReload()
+        MinimapManagerImpl.load(folder, info)
+        registry.stage(emptyList(), ordered)
+        registry.discard()
+        endTasks.forEach { it.accept(ReloadState.Failure(IllegalStateException("interrupted build"))) }
+        assertEquals(clients, platform.applied.single().clients)
+        assertEquals(clients, MinimapManagerImpl.config?.clients)
     }
 
     @Test fun `an unsupported platform or the standalone plugin keeps it off with a warning`() {

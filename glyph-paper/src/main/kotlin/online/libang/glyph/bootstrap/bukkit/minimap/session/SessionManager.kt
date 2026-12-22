@@ -21,12 +21,15 @@ import org.bukkit.event.player.PlayerGameModeChangeEvent
 import org.bukkit.event.player.PlayerJoinEvent
 import org.bukkit.event.player.PlayerQuitEvent
 import org.bukkit.event.player.PlayerResourcePackStatusEvent
-import org.bukkit.event.player.PlayerResourcePackStatusEvent.Status
 import org.bukkit.event.player.PlayerTeleportEvent
 import org.bukkit.event.player.PlayerToggleSneakEvent
 import online.libang.glyph.bootstrap.bukkit.minimap.MinimapRuntime
+import online.libang.glyph.bootstrap.bukkit.javaClient
+import online.libang.glyph.bootstrap.bukkit.supportsClient
 import online.libang.glyph.api.minimap.Waypoint
+import online.libang.glyph.manager.ConfigManagerImpl
 import online.libang.glyph.manager.PlayerManagerImpl
+import online.libang.glyph.pack.PackType
 import online.libang.glyph.minimap.MapCodec
 import online.libang.glyph.minimap.MinimapDefinition
 import online.libang.glyph.minimap.PackWait
@@ -52,11 +55,13 @@ class SessionManager(private val plugin: MinimapRuntime) : Listener {
 
     // ------------------------------------------------------------------ creation
 
-    fun open(player: Player, reason: String, assumePackLoaded: Boolean): PlayerSession {
+    fun open(player: Player, reason: String, assumePackLoaded: Boolean): PlayerSession? {
         sessions.remove(player.uniqueId)?.let { close(it, "replaced", sendPackets = false) }
+        // Skip unsupported or excluded clients before allocating any IDs, views or Netty handlers.
+        if (!plugin.config.clients.supportsClient(plugin.bukkit.javaClient(player))) return null
         val world = player.world
         val unsafe = plugin.server.unsafe
-        val ids = CarrierIds(unsafe.nextEntityId(world), unsafe.nextEntityId(world), unsafe.nextEntityId(world), unsafe.nextEntityId(world))
+        val ids = CarrierIds(Nms.nextEntityId(unsafe, world), Nms.nextEntityId(unsafe, world), Nms.nextEntityId(unsafe, world), Nms.nextEntityId(unsafe, world))
         val view = MapView(mapIds.getAndIncrement(), plugin.cache, plugin.stats, plugin.composer, NmsPatchFactory, PlayerSink(player))
         val settings = plugin.settings.load(player)
         val definition = plugin.definition(settings.definition)
@@ -68,17 +73,20 @@ class SessionManager(private val plugin: MinimapRuntime) : Listener {
         if (cfg.passengerGuard) PassengerGuard.install(plugin, s)
         when {
             !s.enabled -> setState(s, LifeState.OFF, "disabled by player setting")
-            assumePackLoaded -> { s.packReady = true; toWaitSpawn(s, 1, "plugin enabled while online") }
+            assumePackLoaded -> { s.packs.assumeLoaded(); toWaitSpawn(s, 1, "plugin enabled while online") }
             else -> beginPackWait(s, "join")
         }
         return s
     }
 
+    private val hosted get() = ConfigManagerImpl.enableSelfHost && ConfigManagerImpl.packType == PackType.ZIP
+
     private fun beginPackWait(s: PlayerSession, why: String) {
         when (cfg.waitForPack) {
-            PackWait.NONE -> { s.packReady = true; toWaitSpawn(s, cfg.startDelayTicks, "$why; no pack wait") }
+            PackWait.NONE -> { s.packs.assumeLoaded(); toWaitSpawn(s, cfg.startDelayTicks, "$why; no pack wait") }
             else -> {
-                s.noPackUntil = tick + cfg.noPackGraceTicks
+                // A self-hosted ZIP is offered during play. Silence can mean an unanswered prompt.
+                s.noPackUntil = if (cfg.waitForPack.allowsGrace(hosted)) tick + cfg.noPackGraceTicks else Long.MAX_VALUE
                 s.packDeadline = tick + cfg.packTimeoutSeconds * 20L
                 setState(s, LifeState.WAIT_PACK, why)
             }
@@ -86,7 +94,11 @@ class SessionManager(private val plugin: MinimapRuntime) : Listener {
     }
 
     fun close(s: PlayerSession, why: String, sendPackets: Boolean) {
-        if (sendPackets && s.state == LifeState.ACTIVE) despawn(s, why)
+        if (sendPackets && s.state == LifeState.ACTIVE) {
+            runCatching { despawn(s, why) }.onFailure {
+                plugin.logger.warning("Could not remove minimap carriers for ${s.uuid}: $it")
+            }
+        }
         s.guardRiders = IntArray(0)
         s.view.close()
         PassengerGuard.uninstall(s)
@@ -199,7 +211,7 @@ class SessionManager(private val plugin: MinimapRuntime) : Listener {
             if (s.state == LifeState.ACTIVE) despawn(s, "disabled")
             setState(s, LifeState.OFF, "disabled")
         } else if (s.state == LifeState.OFF || s.state == LifeState.SUSPENDED) {
-            if (s.packReady) toWaitSpawn(s, 1, "enabled") else beginPackWait(s, "enabled")
+            if (s.packs.ready) toWaitSpawn(s, 1, "enabled") else beginPackWait(s, "enabled")
         }
     }
 
@@ -227,8 +239,8 @@ class SessionManager(private val plugin: MinimapRuntime) : Listener {
             if (!p.isOnline) continue
             when (s.state) {
                 LifeState.WAIT_PACK -> {
-                    if (s.packsPending.isEmpty() && !s.sawPackStatus && tick >= s.noPackUntil) {
-                        s.packReady = true
+                    if (!s.packs.sawStatus && tick >= s.noPackUntil) {
+                        s.packs.assumeLoaded()
                         toWaitSpawn(s, 0, "no resource pack offered during play; assuming it was applied at configuration")
                     } else if (tick >= s.packDeadline) {
                         setState(s, LifeState.SUSPENDED, "resource pack not confirmed within ${cfg.packTimeoutSeconds}s")
@@ -322,7 +334,7 @@ class SessionManager(private val plugin: MinimapRuntime) : Listener {
                 .font(markerFont).color(TextColor.color(MapCodec.markerColor(x, z, scale))))
             n++
         }
-        val markers: Component = if (n == 0) Component.text(" ") else text.build()
+        val markers: Component = if (n == 0) Component.text(" ") else text.asComponent()
         val self = Component.text(MapCodec.markerChar(MapCodec.SELF_ICON, scale, rotate, def).toString()).font(markerFont).color(TextColor.color(0xFFFFFF))
         s.hasFarMarker = far
         // Integrations may call refresh() often (moving party members): identical text is not re-sent.
@@ -352,34 +364,20 @@ class SessionManager(private val plugin: MinimapRuntime) : Listener {
         val s = get(e.player) ?: return
         val glyph = e.id == PackUUID.requestIdentity
         s.log(tick, "pack", "${e.status} ${e.id}${if (glyph) " (Glyph)" else ""}")
-        if (cfg.waitForPack == PackWait.GLYPH && !glyph) return
-        if (cfg.waitForPack == PackWait.NONE) return
-        s.sawPackStatus = true
-        when (e.status) {
-            Status.ACCEPTED, Status.DOWNLOADED -> {
-                s.packsPending += e.id
-                if (s.state == LifeState.ACTIVE || s.state == LifeState.WAIT_SPAWN) {
-                    // The client is about to reload resources; the new pack may not carry the shaders,
-                    // and a carrier without them shows a plain map. Remove until it reports back.
-                    if (s.state == LifeState.ACTIVE) despawn(s, "resource pack reload")
-                    s.packDeadline = tick + cfg.packTimeoutSeconds * 20L
-                    setState(s, LifeState.WAIT_PACK, "resource pack ${e.status.name.lowercase()}")
-                }
+        val packs = s.packs
+        if (!packs.record(cfg.waitForPack, hosted, e.id, e.status)) return
+        when (packs.transition(s.state)) {
+            LifeState.WAIT_SPAWN -> toWaitSpawn(s, cfg.startDelayTicks, "resource pack confirmed")
+            LifeState.WAIT_PACK -> {
+                if (s.state == LifeState.ACTIVE) despawn(s, "resource pack reload")
+                s.packDeadline = tick + cfg.packTimeoutSeconds * 20L
+                setState(s, LifeState.WAIT_PACK, "resource pack ${e.status.name.lowercase()}")
             }
-            Status.SUCCESSFULLY_LOADED -> {
-                s.packsPending -= e.id
-                if (s.packsPending.isEmpty() && (s.state == LifeState.WAIT_PACK || s.state == LifeState.SUSPENDED)) {
-                    s.packReady = true
-                    toWaitSpawn(s, cfg.startDelayTicks, "resource pack loaded")
-                }
+            LifeState.SUSPENDED -> {
+                if (s.state == LifeState.ACTIVE) despawn(s, "resource pack failed")
+                setState(s, LifeState.SUSPENDED, "unresolved resource pack failure")
             }
-            else -> { // DECLINED, FAILED_DOWNLOAD, INVALID_URL, FAILED_RELOAD, DISCARDED
-                s.packsPending -= e.id
-                if (s.state == LifeState.WAIT_PACK && s.packsPending.isEmpty()) {
-                    if (s.packReady && e.status == Status.DISCARDED) toWaitSpawn(s, cfg.startDelayTicks, "pack discarded, previous pack still applied")
-                    else setState(s, LifeState.SUSPENDED, "resource pack ${e.status.name.lowercase()}")
-                }
-            }
+            else -> {}
         }
     }
 
@@ -402,14 +400,24 @@ class SessionManager(private val plugin: MinimapRuntime) : Listener {
         val s = get(e.player) ?: return
         s.log(tick, "world", "${e.from.name} -> ${e.player.world.name}")
         s.providersStale = true
-        if (e.player.world.name in cfg.disabledWorlds) {
-            if (s.state == LifeState.ACTIVE) despawn(s, "disabled world")
-            if (s.state != LifeState.OFF) setState(s, LifeState.SUSPENDED, "world ${e.player.world.name} disabled")
-            return
-        }
-        if (s.state == LifeState.SUSPENDED && s.reason.startsWith("world ")) { toWaitSpawn(s, cfg.startDelayTicks, "left disabled world"); return }
+        if (reconcileWorld(s)) return
         // A dimension change gives the client a new level without our entities.
         scheduleRespawn(s, "world change")
+    }
+
+    /** Re-evaluate the same world restriction on a configuration reload and on a dimension change. */
+    fun reconcileWorld(s: PlayerSession): Boolean {
+        if (s.player.world.name in cfg.disabledWorlds) {
+            if (s.state == LifeState.ACTIVE) despawn(s, "disabled world")
+            if (s.state != LifeState.OFF) setState(s, LifeState.SUSPENDED, "world ${s.player.world.name} disabled")
+            return true
+        }
+        if (s.state == LifeState.SUSPENDED && s.reason.startsWith("world ")) {
+            if (s.packs.ready) toWaitSpawn(s, cfg.startDelayTicks, "left disabled world")
+            else beginPackWait(s, "left disabled world")
+            return true
+        }
+        return false
     }
 
     @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
@@ -482,6 +490,8 @@ class SessionManager(private val plugin: MinimapRuntime) : Listener {
         const val MAP_ID_BASE = 1_900_000_000
     }
 }
+
+internal fun PackWait.allowsGrace(selfHosted: Boolean) = this == PackWait.GLYPH && !selfHosted
 
 object NmsPatchFactory : PatchFactory {
     override fun patch(mapId: Int, x: Int, y: Int, w: Int, h: Int, data: ByteArray): Any = Nms.mapPatch(mapId, x, y, w, h, data)

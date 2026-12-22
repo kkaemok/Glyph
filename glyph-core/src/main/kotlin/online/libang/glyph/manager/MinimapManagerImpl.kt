@@ -43,7 +43,7 @@ object MinimapManagerImpl : GlyphManager {
     override fun start() {
         PLUGIN.addReloadEndTask { state ->
             if (state !is ReloadState.Success) return@addReloadEndTask
-            val next = pending
+            val next = pending?.copy(clients = extension?.lastBuild()?.orElse(null)?.included().orEmpty())
             pending = null
             config = next
             val p = platform ?: return@addReloadEndTask

@@ -13,8 +13,8 @@ bossbar interception remain the foundation. MIT attribution stays intact.
 - `glyph-paper-api`: Paper-facing integration contracts; no NMS in public API.
 - `glyph-velocity`: network/proxy transport and existing transition behavior.
 - `glyph-velocity-api`: proxy integration contracts.
-- `glyph-nms`: one server adapter built with paperweight-userdev against 26.3 and
-  Mojang names. It serves 26.1–26.3; `tools/nms/check_member_refs.py` checks its
+- `glyph-nms`: one server adapter built with paperweight-userdev against 26.4.1 and
+  Mojang names. It serves 26.1–26.4.1; `tools/nms/check_member_refs.py` checks its
   member references against another version's mapped server jar. Folia is not
   supported; the deprecated `NMS.getFoliaAdapted*` methods return their argument.
 - `scheduler:paper`: global/async/location scheduling, with entity operations
@@ -78,7 +78,7 @@ See GLYPH_SHADER_EXTENSIONS.md.
 Version-specific shader transformations belong to a backend. Compare against
 the matching vanilla shader; preserve ordinary text rendering. Core shader
 coexistence and `minecraft:end_of_frame` cannot be composed blindly. Post-effects
-use the public Paper API on 26.3; unsupported versions must report capability
+use the public Paper API on 26.3 and 26.4.x; unsupported versions must report capability
 absence explicitly. OpenGL/Vulkan validation needs real clients.
 
 ## Integrations and public API

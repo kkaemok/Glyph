@@ -1,6 +1,7 @@
 package online.libang.glyph.popup
 
 import kr.toxicity.hud.api.component.WidthComponent
+import kr.toxicity.hud.api.configuration.HudComponentSupplier
 import kr.toxicity.hud.api.player.HudPlayer
 import kr.toxicity.hud.api.popup.Popup
 import kr.toxicity.hud.api.popup.Popup.FrameType.*
@@ -11,6 +12,9 @@ import kr.toxicity.hud.api.update.UpdateEvent
 import online.libang.glyph.util.Runner
 import online.libang.glyph.util.runByTick
 import java.util.*
+
+/** A platform event placeholder was bound to a popup without a source event. */
+class MissingPopupEvent : RuntimeException("This popup requires a trigger event")
 
 class PopupIteratorImpl(
     reason: UpdateEvent,
@@ -25,7 +29,7 @@ class PopupIteratorImpl(
     private val save: Boolean,
     private val push: Boolean,
     private val alwaysCheckCondition: Boolean,
-    private var value: Int,
+    @Volatile private var value: Int,
     private val condition: () -> Boolean,
     private val removeTask: () -> Unit,
 ) : PopupIterator {
@@ -68,9 +72,19 @@ class PopupIteratorImpl(
     private var _i = -1
     private var _mapper = emptyList<Runner<WidthComponent>>()
     override fun next(): List<WidthComponent> {
-        if (_i != i) {
-            _i = i
-            refreshMapper()
+        val layoutIndex = popupLayoutIndex(i, value, maxIndex)
+        if (_i != layoutIndex) {
+            try {
+                refreshMapper(layoutIndex)
+            } catch (missing: MissingPopupEvent) {
+                // Persistent popup suppliers call show(EMPTY) every frame. Keep membership
+                // and real triggers, but stop retrying this invalid binding until re-added.
+                player.hudObjects.computeIfPresent(parent.identifier()) { _, supplier ->
+                    if (supplier.parent() === parent) HudComponentSupplier.empty(parent) else supplier
+                }
+                throw missing
+            }
+            _i = layoutIndex
         }
         val r = _mapper.map {
             it()
@@ -88,7 +102,6 @@ class PopupIteratorImpl(
     override fun getPriority(): Int = value
     override fun setPriority(priority: Int) {
         value = priority
-        if (value >= 0) refreshMapper()
     }
     override fun name(): String = name
     override fun equals(other: Any?): Boolean {
@@ -108,12 +121,16 @@ class PopupIteratorImpl(
         return i.compareTo(other.index)
     }
 
-    private fun refreshMapper() {
+    private fun refreshMapper(layoutIndex: Int) {
         _mapper = valueMap.map {
             runByTick(parent.tick(), when (parent.frameType()) {
                 GLOBAL -> { { player.tick } }
                 LOCAL -> { { tick } }
-            }, it(player, if (value >= 0) value else _i))
+            }, it(player, layoutIndex))
         }
     }
 }
+
+// A configured placeholder may exceed the layout count. Negative priorities restore the group slot.
+internal fun popupLayoutIndex(slot: Int, priority: Int, maxIndex: Int) =
+    if (priority < 0) slot else priority.coerceAtMost(maxIndex)

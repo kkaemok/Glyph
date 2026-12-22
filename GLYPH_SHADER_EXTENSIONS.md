@@ -1,5 +1,18 @@
 # Shader extensions (Glyph 2.0)
 
+## 26.4 and 26.4.1
+
+Format 104 uses `glyph_26_4` and separate editable templates in `shaders/26.4`. Existing custom
+26.3 templates stay in their own folder. Port changes using the new stock files as the base.
+The shared vertex source preserves locations 0–3. Vanilla now defines `AFFECTED_BY_FOG_AND_LIGHT`
+for world text. In unlit passes Glyph supplies `IS_GUI` for legacy consumers. Vanilla no longer
+distinguishes GUI and see-through with separate defines. GUI hooks can run in both unlit passes,
+and SEE_THROUGH-only hooks cannot select a separate pass. Gate extensions that depend on the old
+distinction with an explicit client list. Marker claims must still discriminate their own textures.
+On 26.4 the fog anchor is inside `glyphWorldFog`. Exempt fragments still execute OIT accumulation.
+Fullscreen post effects remain on Paper’s API. Glyph installs no fullscreen shader override.
+
+
 Glyph owns `minecraft:shaders/core/text.*` and `rendertype_text.*`. Other plugins add behaviour to those shaders
 through **structured extensions** (`online.libang.glyph.api.shader`). The older `ShaderManager.addTagSupplier`
 path also remains and is unchanged. This document is the contract for both. It adopts the shared shader
@@ -14,7 +27,7 @@ conventions.
 val handle = Glyph.getInstance().shaders().register(
     ShaderExtension.builder(Key.key("myplugin", "outline"))
         .symbolPrefixes("mo")                                  // every file-scope symbol, macro and varying
-        .clients(ShaderClient.V26_3)                           // default: all three generations
+        .clients(ShaderClient.V26_3)                           // default: all four generations
         .variants(TextVariant.GUI)                             // default: GUI, WORLD and SEE_THROUGH
         .requires(ShaderRequirement.FRAGMENT_GLOBALS)          // emitted only for the variants above
         .varying(ShaderVarying("moEdge", GlslType.VEC2, Interpolation.SMOOTH, ShaderVarying.AUTO))
@@ -71,12 +84,12 @@ collide on them.
 `TextVariant.GUI` is `defined(IS_GUI)`. `SEE_THROUGH` is `defined(IS_SEE_THROUGH)`. `WORLD` is neither, and covers
 world, polygon-offset and order-independent-transparency text.
 
-On 26.3, every declared uniform block survives compilation and must be bound by the pass that draws the variant.
+On 26.3 and 26.4.x, every declared uniform block survives compilation and must be bound by the pass that draws the variant.
 A block counts as declared even if nothing uses it (Phase 0, section 1). Essential's GUI font pass does not bind
 `Globals`. Requirements are therefore emitted once per stage, guarded by the union of the requesting extensions'
 variants:
 
-| Requirement | 26.3 | 26.1/26.2 |
+| Requirement | 26.3/26.4.x | 26.1/26.2 |
 | --- | --- | --- |
 | `VERTEX_GLOBALS` | guarded `#include <minecraft:globals.glsl>` | already in the template |
 | `FRAGMENT_GLOBALS` | guarded `#include <minecraft:globals.glsl>` | guarded `#moj_import <minecraft:globals.glsl>` |
@@ -118,7 +131,7 @@ world variants untouched, and the reverse is also true.
 - Every build logs excluded extensions and warnings. It writes each composed shader to
   `plugins/Glyph/.cache/shaders/<overlay>/text.{vsh,fsh}`, together with `shader-map.json`, which maps
   generated line ranges to their origin.
-- On 26.3, inline code and legacy snippets are wrapped in `#line 1 "<origin>"` directives. A client error
+- On 26.3 and 26.4.x, inline code and legacy snippets are wrapped in `#line 1 "<origin>"` directives. A client error
   then reads, for example, `Couldn't parse GLSL: myplugin:outline/fragment_shade:1: error: …` or
   `legacy:GenerateOtherDefinedMethod:12: …`. Errors in an include name the include id.
 - 26.1 and 26.2 do not accept named `#line`. For those, map a reported line with
@@ -147,7 +160,7 @@ world variants untouched, and the reverse is also true.
   to the same token stream as Glyph 1.x on every client.
 - On 26.1 and 26.2, any legacy snippet still selects the FULL environment (all effect branches and Globals),
   exactly as before.
-- On 26.3 (shader.yml `legacy-extension-environment: auto`), FULL is kept only when a snippet references a
+- On 26.3 and 26.4.x (shader.yml `legacy-extension-environment: auto`), FULL is kept only when a snippet references a
   Globals member or `uiScreen` and Glyph cannot see it declare or include `Globals`. That check covers the
   snippet and its includes, read from `merge-other-folders`, pack contributions and Glyph's own files. An
   include Glyph cannot see keeps FULL.

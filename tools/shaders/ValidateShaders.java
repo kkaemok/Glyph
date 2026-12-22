@@ -31,13 +31,16 @@ public final class ValidateShaders {
         int passed = 0, failed = 0;
         try (var files = Files.list(Path.of(args[0]))) {
             for (var file : files.filter(p -> p.toString().endsWith(".vsh") || p.toString().endsWith(".fsh")).sorted().toList()) {
-                for (boolean vulkan : new boolean[]{false, true}) {
+                // Both 26.4 renderers consume Vulkan SPIR-V. Vanilla subpassInput is illegal in
+                // the OpenGL GLSL dialect, even before adding any Glyph code.
+                boolean renderPearl = file.getFileName().toString().startsWith("26.4");
+                for (boolean vulkan : renderPearl ? new boolean[]{true} : new boolean[]{false, true}) {
                     long options = shaderc_compile_options_initialize();
                     shaderc_compile_options_set_target_env(options, vulkan ? shaderc_target_env_vulkan : shaderc_target_env_opengl,
-                        vulkan ? shaderc_env_version_vulkan_1_1 : shaderc_env_version_opengl_4_5);
-                    shaderc_compile_options_set_forced_version_profile(options, 450, shaderc_profile_core);
+                        renderPearl ? shaderc_env_version_vulkan_1_2 : vulkan ? shaderc_env_version_vulkan_1_1 : shaderc_env_version_opengl_4_5);
+                    if (!renderPearl) shaderc_compile_options_set_forced_version_profile(options, 450, shaderc_profile_core);
                     shaderc_compile_options_set_auto_bind_uniforms(options, true);
-                    shaderc_compile_options_set_auto_map_locations(options, true);
+                    shaderc_compile_options_set_auto_map_locations(options, !renderPearl);
                     long result = shaderc_compile_into_spv(compiler, Files.readString(file),
                         file.toString().endsWith(".vsh") ? shaderc_vertex_shader : shaderc_fragment_shader,
                         file.getFileName().toString(), "main", options);

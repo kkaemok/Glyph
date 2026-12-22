@@ -11,7 +11,12 @@ import kr.toxicity.hud.api.player.HudPlayer
 import net.kyori.adventure.audience.Audience
 import net.kyori.adventure.bossbar.BossBar
 import net.kyori.adventure.text.Component
+import com.mojang.brigadier.CommandDispatcher
+import com.mojang.brigadier.tree.ArgumentCommandNode
+import com.mojang.brigadier.tree.CommandNode
+import io.papermc.paper.command.brigadier.argument.SerializableArgumentMapper
 import net.minecraft.commands.CommandSourceStack
+import net.minecraft.commands.Commands
 import org.bukkit.Bukkit
 import org.bukkit.command.ConsoleCommandSender
 import org.bukkit.command.RemoteConsoleCommandSender
@@ -26,7 +31,7 @@ import java.util.Locale
 import java.util.UUID
 import java.util.concurrent.ConcurrentHashMap
 
-/** Paper/Leaf 26.x internals. One build against the 26.3 dev bundle serves every supported server version. */
+/** Paper/Leaf 26.x internals. One build against the 26.4.1 dev bundle serves every supported server version. */
 class NMSImpl(private val targetVersion: NMSVersion) : NMS {
     companion object {
         private val bossBarMap = ConcurrentHashMap<UUID, online.libang.glyph.transport.paper.BossBarHudTransport>()
@@ -57,7 +62,14 @@ class NMSImpl(private val targetVersion: NMSVersion) : NMS {
     }
 
     override fun registerCommand(module: CommandModule<BetterCommandSource>) {
-        val dispatcher = (Bukkit.getServer() as CraftServer).server.commands.dispatcher
+        // Paper 26.4 fans out registrations through UpstreamRootNode into separate parse
+        // and suggestion trees. Resolve only when registering, and reacquire on data reload.
+        val commands = (Bukkit.getServer() as CraftServer).server.commands
+        @Suppress("UNCHECKED_CAST")
+        val dispatcher = (if (targetVersion == NMSVersion.V26_R4)
+            Commands::class.java.getField("upstreamDispatcher").get(commands)
+        else Commands::class.java.getMethod("getDispatcher").invoke(commands))
+            as CommandDispatcher<CommandSourceStack>
         val bootstrap = GlyphAPI.inst().bootstrap()
         module.build { s: CommandSourceStack ->
             when (val sender = s.bukkitSender) {
@@ -67,8 +79,19 @@ class NMSImpl(private val targetVersion: NMSVersion) : NMS {
                 else -> null
             }
         }.forEach {
-            dispatcher.register(it)
+            if (targetVersion == NMSVersion.V26_R4) dispatcher.root.addChild(serializableTree(it.build()))
+            else dispatcher.register(it)
         }
+    }
+
+    // 26.4 builds a separate suggestion tree. Every argument (including nested arguments)
+    // must be a SerializableArgument wrapper before the root sees the new command.
+    private fun serializableTree(node: CommandNode<CommandSourceStack>): CommandNode<CommandSourceStack> {
+        val converted = if (node is ArgumentCommandNode<CommandSourceStack, *>)
+            SerializableArgumentMapper.serializableOrThrow(node) else node
+        val result = converted.createBuilder().build()
+        node.children.forEach { result.addChild(serializableTree(it)) }
+        return result
     }
 
     override fun handleReloadCommand(module: CommandModule<BetterCommandSource>) {

@@ -33,6 +33,23 @@ class ExternalPackInspectionTest {
         assertEquals("2 of 2 composed shader file(s) intact.", findings.first().message)
     }
 
+    @Test fun `CraftEngine server-only range excludes three clients despite intact overlays`() {
+        val format = PackMeta.VersionFormat(97, 1)
+        val meta = PackMeta.default.copy(pack = PackMeta.default.pack.copy(minFormat = format, maxFormat = format))
+        val issues = warnings(inspect(glyph + ("pack.mcmeta" to meta.toByteArray())))
+        assertEquals(3, issues.size)
+        for (excluded in listOf("84.0", "88.0", "104.0"))
+            assertTrue(issues.any { "pack.mcmeta excludes format $excluded " in it })
+    }
+
+    @Test fun `overlay capped at 97 point zero misses the stable 26 point three client`() {
+        val meta = PackMeta.default.copy(overlays = PackMeta.Overlay(PackMeta.default.overlays!!.entries.map {
+            if (it.directory == "glyph_26_3") it.copy(maxFormat = PackMeta.VersionFormat(97)) else it
+        }))
+        val issue = warnings(inspect(glyph + ("pack.mcmeta" to meta.toByteArray()))).single()
+        assertTrue("glyph_26_3" in issue && "97.1" in issue)
+    }
+
     @Test fun `replaced, missing and foreign shaders and dropped overlays are reported`() {
         val meta = PackMeta.default.copy(overlays = PackMeta.Overlay(PackMeta.default.overlays!!.entries.filter { it.directory != "glyph_26_3" }))
         val merged = glyph - fsh + mapOf(

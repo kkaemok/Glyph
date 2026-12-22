@@ -144,7 +144,7 @@ abstract class HudPlayerImpl : HudPlayer {
                 comp += (-it.width).toSpaceComponent()
             }
             last = comp.finalizeFont()
-            comp.component.build()
+            comp.component.asComponent()
         } else {
             last = EMPTY_WIDTH_COMPONENT
             EMPTY_COMPONENT

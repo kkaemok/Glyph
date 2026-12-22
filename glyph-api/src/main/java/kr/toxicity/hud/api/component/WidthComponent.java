@@ -1,5 +1,6 @@
 package kr.toxicity.hud.api.component;
 
+import net.kyori.adventure.text.BuildableComponent;
 import net.kyori.adventure.text.TextComponent;
 import org.jetbrains.annotations.NotNull;
 
@@ -23,6 +24,8 @@ public record WidthComponent(@NotNull TextComponent.Builder component, int width
      * @return copied component
      */
     public @NotNull WidthComponent copy() {
-        return new WidthComponent(component.build().toBuilder(), width);
+        // Adventure 4 and 5 share these erased descriptors. TextComponent.build/toBuilder changed.
+        BuildableComponent<TextComponent, TextComponent.Builder> text = (TextComponent) component.asComponent();
+        return new WidthComponent(text.toBuilder(), width);
     }
 }

@@ -141,3 +141,21 @@ full original API from `UPSTREAM_BASE`, compares distributed public descriptors,
 and executes an upstream-compiled consumer against Glyph without upstream API
 classes at runtime. CI runs this check on both distributions. Upstream ports
 must preserve these contracts or explicitly document a versioned API change.
+
+## Review for Minecraft 26.4.1
+
+Compared e6e835ec to BetterHud master 8f4b11dc and dev 3ec73fba, including
+a6378ae2 and 20169ddc. The latest published release was 2.0.0. Neither branch
+has a 26.4 overlay. Keep UPSTREAM_BASE as the binary compatibility reference.
+
+- Adapted the font-specific head cache key from open PR #537. Glyph's global
+  character cache could otherwise reuse a character whose provider exists
+  only in another HUD or popup font. Left animation timing, head offsets,
+  direct texture input, icon scaling and unrelated build changes alone.
+- Adopt the upstream LATEST correction in the version port, with the new
+  stable patch. Retain legacy constants removed in 8f4b11dc for binary users.
+- The 26.3 overlay, world lightmap (#539) and direct component conversion /
+  update suppression (#545) already have Glyph implementations. Keep the
+  structured compositor, single adapter and current transport semantics.
+- No Fabric, publishing or Renovate updates from dev are needed for this port.
+  Review of the Paper bundle and API is separate from optional plugin upgrades.

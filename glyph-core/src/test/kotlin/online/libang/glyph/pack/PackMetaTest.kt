@@ -9,7 +9,8 @@ class PackMetaTest {
         for ((format, expected) in listOf(
             PackMeta.VersionFormat(84) to "glyph_26_1",
             PackMeta.VersionFormat(88) to "glyph_26_2",
-            PackMeta.VersionFormat(97, 1) to "glyph_26_3"
+            PackMeta.VersionFormat(97, 1) to "glyph_26_3",
+            PackMeta.VersionFormat(104) to "glyph_26_4"
         )) {
             assertEquals(listOf(expected), meta.overlays!!.entries.filter { it.appliesTo(format) }.map { it.directory })
         }
@@ -62,7 +63,7 @@ class PackMetaTest {
         assertFalse(json["pack"].asJsonObject.has("pack_format"))
         assertFalse(json["pack"].asJsonObject.has("supported_formats"))
         assertTrue(json["overlays"].asJsonObject["entries"].asJsonArray.all { !it.asJsonObject.has("formats") })
-        val future = PackMeta.from("""{"pack":{"description":"future","min_format":98,"max_format":98}}""".toByteArray())
+        val future = PackMeta.from("""{"pack":{"description":"future","min_format":105,"max_format":105}}""".toByteArray())
         assertFailsWith<IllegalArgumentException> { PackMeta.default + future }
     }
 
@@ -72,7 +73,7 @@ class PackMetaTest {
         assertEquals(PackMeta.default.pack.description, merged.pack.description)
         assertEquals(PackMeta.VersionFormat(84), merged.pack.minFormat)
         assertEquals(PackMeta.VersionFormat(97, Int.MAX_VALUE), merged.pack.maxFormat)
-        assertEquals(listOf("glyph_26_1", "glyph_26_2", "dongwon_minimap_26_3", "glyph_26_3").sorted(),
+        assertEquals(listOf("glyph_26_1", "glyph_26_2", "dongwon_minimap_26_3", "glyph_26_3", "glyph_26_4").sorted(),
             merged.overlays!!.entries.map { it.directory }.sorted())
     }
 }

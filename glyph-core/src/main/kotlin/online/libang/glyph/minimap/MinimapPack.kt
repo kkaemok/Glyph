@@ -7,7 +7,6 @@ import online.libang.glyph.api.shader.FogPolicy
 import online.libang.glyph.api.shader.GlslType
 import online.libang.glyph.api.shader.Interpolation
 import online.libang.glyph.api.shader.MarkerClaim
-import online.libang.glyph.api.shader.ShaderClient
 import online.libang.glyph.api.shader.ShaderExtension
 import online.libang.glyph.api.shader.ShaderRequirement
 import online.libang.glyph.api.shader.ShaderSource
@@ -30,8 +29,7 @@ object MinimapPack {
     val EXTENSION_KEY: Key = Key.key("glyph", "minimap")
     /** The standalone DongwonMinimap plugin's extension: both draw the same carriers, so only one may run. */
     val STANDALONE_KEY: Key = Key.key("dongwon_minimap", "minimap")
-    /** The shader extension targets 26.3 only; its includes live in that overlay. */
-    val OVERLAY = PackOverlay.V26_3
+    private val overlays = PackOverlay.entries
     val INCLUDES = listOf("config.glsl", "palette.glsl", "vsh_core.glsl", "fsh_core.glsl")
     const val FONT = "minimap_markers"
     /** Marker art bundled with Glyph; also copied to `assets/minimap/markers.png` on first run. */
@@ -40,11 +38,11 @@ object MinimapPack {
 
     fun fontKey(namespace: String): Key = Key.key(namespace, FONT)
 
-    private fun includePath(namespace: String, name: String) =
-        "${OVERLAY.overlayName}/assets/$namespace/shaders/include/minimap/$name"
+    private fun includePath(overlay: PackOverlay, namespace: String, name: String) =
+        "${overlay.overlayName}/assets/$namespace/shaders/include/minimap/$name"
 
     /**
-     * Every file of the minimap by pack path: the shader includes in the 26.3 overlay, the per-definition layout
+     * Every file of the minimap by pack path: shader includes in each targeted overlay, the per-definition layout
      * table, one stamped marker sheet per definition and the marker font. [resource] reads a jar resource;
      * [markers] reads a definition's own marker image.
      */
@@ -61,9 +59,23 @@ object MinimapPack {
         val out = LinkedHashMap<String, ByteArray>()
         for (name in INCLUDES) {
             val text = resource("minimap/shaders/$name")?.toString(Charsets.UTF_8) ?: error("Glyph's jar has no minimap/shaders/$name")
-            out[includePath(namespace, name)] = text.replace("<NS:", "<$namespace:").toByteArray()
+            val source = text.replace("<NS:", "<$namespace:")
+            val modern = source.toByteArray()
+            // Mojang preprocesses nested imports as well as the outer declaration.
+            val legacy = source.replace("#include <", "#moj_import <").toByteArray()
+            for (overlay in overlays) {
+                out[includePath(overlay, namespace, name)] = when (overlay) {
+                    // 26.1 tests LESS_OR_EQUAL, 26.2+ use reversed depth. Keep marker offsets
+                    // on the near side of the map in both conventions.
+                    PackOverlay.V26_1 -> if (name == "config.glsl")
+                        "#define MM_FORWARD_DEPTH\n".toByteArray() + legacy else legacy
+                    PackOverlay.V26_2 -> legacy
+                    else -> modern
+                }
+            }
         }
-        out[includePath(namespace, "layout.glsl")] = layoutGlsl(definitions).toByteArray()
+        val layout = layoutGlsl(definitions).toByteArray()
+        for (overlay in overlays) out[includePath(overlay, namespace, "layout.glsl")] = layout
         val builtIn by lazy {
             ImageIO.read((resource(DEFAULT_MARKERS) ?: error("Glyph's jar has no $DEFAULT_MARKERS")).inputStream())
         }
@@ -147,13 +159,13 @@ object MinimapPack {
     }
 
     /**
-     * The minimap's structured shader extension. World variants of 26.3 only: the minimap never draws in GUI or
+     * The minimap's structured shader extension. World variants only: the minimap never draws in GUI or
      * see-through text, so neither receives Globals or Sampler0 in the vertex shader. The varyings keep locations
      * 4..8 of the shader contract. Fog is skipped for claimed fragments; vanilla underwater darkening is unchanged.
      */
     fun extension(namespace: String): ShaderExtension = ShaderExtension.builder(EXTENSION_KEY)
         .symbolPrefixes("mm")
-        .clients(ShaderClient.V26_3)
+        .clients(*overlays.map { it.client }.toTypedArray())
         .variants(TextVariant.WORLD)
         .requires(ShaderRequirement.VERTEX_GLOBALS, ShaderRequirement.VERTEX_SAMPLER0)
         .varying(ShaderVarying("mmA", GlslType.IVEC4, Interpolation.FLAT, 4))

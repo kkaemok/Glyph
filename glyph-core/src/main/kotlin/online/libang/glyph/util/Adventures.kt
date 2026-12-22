@@ -230,7 +230,7 @@ infix fun WidthComponent.applyColor(color: TextColor?): WidthComponent = when (c
         width
     )
     else -> {
-        val finalColor = component.build().color()?.let {
+        val finalColor = component.asComponent().color()?.let {
             it * color
         } ?: color
         WidthComponent(

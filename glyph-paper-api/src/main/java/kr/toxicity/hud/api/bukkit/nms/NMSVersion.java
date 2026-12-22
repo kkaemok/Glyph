@@ -44,7 +44,9 @@ public enum NMSVersion {
      */
     V26_R2(26,2, 88),
     /** Minecraft 26.3. */
-    V26_R3(26,3, 97, 1)
+    V26_R3(26,3, 97, 1),
+    /** Minecraft 26.4 and 26.4.1. */
+    V26_R4(26,4, 104)
     ;
     /**
      * Main version.

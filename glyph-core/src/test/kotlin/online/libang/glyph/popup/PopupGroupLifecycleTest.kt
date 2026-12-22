@@ -12,6 +12,10 @@ import java.util.concurrent.TimeUnit
 import kotlin.test.*
 
 class PopupGroupLifecycleTest {
+    @Test fun `layout follows priority changes and restores the group slot when cleared`() {
+        assertEquals(listOf(1, 2, 0, 1), listOf(-1, 30, 0, -1).map { popupLayoutIndex(1, it, 2) })
+    }
+
     private val groups = ConcurrentHashMap<String, PopupIteratorGroup>()
 
     @Test fun `render cannot see an empty group while an async popup is being published`() {
@@ -137,6 +141,22 @@ class PopupGroupLifecycleTest {
         assertEquals("replacement", renderText())
     }
 
+    @Test fun `an event-only popup retires its empty invocation without interrupting other groups`() {
+        val invalid = TestIterator().apply { onNext = { throw MissingPopupEvent() } }
+        PopupGroupLifecycle.add(groups, "entity_health", invalid)
+        PopupGroupLifecycle.add(groups, "dialogue", TestIterator())
+        assertEquals("dialogue", renderText())
+        assertTrue(invalid.markedAsRemoval())
+        assertFalse(groups.containsKey("entity_health"))
+        PopupGroupLifecycle.add(groups, "entity_health", TestIterator().apply { text = "8 / 10" })
+        assertEquals(setOf("dialogue", "8 / 10"), PopupGroupLifecycle.render(groups).map { it.component().content() }.toSet())
+    }
+
+    @Test fun `unrelated render errors are not interpreted as missing events`() {
+        PopupGroupLifecycle.add(groups, "dialogue", TestIterator().apply { onNext = { error("renderer failure") } })
+        assertFailsWith<IllegalStateException> { renderText() }
+    }
+
     private fun renderText() = PopupGroupLifecycle.render(groups).joinToString { it.component().content() }
 
     private class TestIterator : PopupIterator {
@@ -169,7 +189,11 @@ class PopupGroupLifecycleTest {
         override fun getUUID() = uuid
         override fun getSortType() = PopupSortType.LAST
         override fun getKey(): Any = uuid
-        override fun next() = if (emptyFrame) emptyList() else listOf(WidthComponent(Component.text().content(text), text.length))
+        var onNext: () -> Unit = {}
+        override fun next(): List<WidthComponent> {
+            onNext()
+            return if (emptyFrame) emptyList() else listOf(WidthComponent(Component.text().content(text), text.length))
+        }
         override fun name() = "dialogue"
         override fun getPriority() = -1
         override fun setPriority(priority: Int) = Unit

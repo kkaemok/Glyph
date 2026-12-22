@@ -2,7 +2,7 @@
 
 A high-performance HUD engine for Paper and Velocity, based on BetterHud.
 
-Glyph is an independent downstream fork of [BetterHud dev](https://github.com/toxicity188/BetterHud/tree/dev), with full Git history and MIT attribution preserved. Targets: Paper and Leaf 26.3.x, Java 25 and Velocity (26.1.x/26.2 servers start with a warning but are untested; Folia is not supported). This is a development fork; live-client rendering and production load validation are still required.
+Glyph is an independent downstream fork of [BetterHud dev](https://github.com/toxicity188/BetterHud/tree/dev), with full Git history and MIT attribution preserved. Targets Java 25, Paper 26.1 through 26.4.1 and Velocity. Matching Mojang-mapped forks such as Leaf require independent verification. See [version coverage and verification limits](GLYPH_26_VALIDATION.md). Folia remains unsupported.
 
 ## Build
 
@@ -28,7 +28,7 @@ A layout can declare `dependencies: [health, alive]` to cache its rendered segme
 
 ## Screen effects
 
-On Paper 26.3, call `GlyphAPI.inst().postEffects(player)` on the player's owning thread. Use `add`, `remove`, `clear`, `set` and `values`. Check `supported()` on older platforms. Effects must exist in the client's pack; Glyph uses Paper's API without executing commands.
+On Paper 26.3+ with a 26.3+ Java client, call `GlyphAPI.inst().postEffects(player)` on the player's owning thread. Use `add`, `remove`, `clear`, `set` and `values`. Check `supported()` on older platforms. Effects must exist in the client's pack; Glyph uses Paper's API without executing commands.
 
 Conflicting pack assets, including `minecraft:end_of_frame`, require explicit resolution rather than silent overwrite.
 
@@ -42,7 +42,7 @@ edges. See [configuration examples](GLYPH_CONFIGURATION.md).
 
 ## Minimap
 
-Glyph includes an optional terrain minimap for Paper and Leaf 26.3, configured like compasses (`minimap.yml` and
+Glyph includes an optional terrain minimap for Paper 26.1 through 26.4.1, configured like compasses (`minimap.yml` and
 the `minimaps` folder) and off by default. While off it adds nothing to the pack and uses no server resources. See
 [the minimap guide](GLYPH_MINIMAP.md).
 

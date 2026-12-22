@@ -13,41 +13,69 @@ import online.libang.glyph.minimap.MinimapPlatform
 import online.libang.glyph.minimap.MinimapPlayer
 import org.bukkit.Bukkit
 import org.bukkit.entity.Player
-import org.bukkit.plugin.java.JavaPlugin
+import online.libang.glyph.bootstrap.bukkit.BukkitBootstrapImpl
+import kr.toxicity.hud.api.bukkit.nms.NMSVersion
 import java.util.UUID
+import java.util.concurrent.atomic.AtomicReference
 
 /**
- * The minimap on Paper and Leaf 26.3. Holds a [MinimapRuntime] only while a reload has enabled the minimap; every
+ * The minimap on Paper and Leaf 26.x. Holds a [MinimapRuntime] only while a reload has enabled the minimap; every
  * change of it happens on the main thread.
  */
 class PaperMinimapPlatform(
-    private val plugin: JavaPlugin,
-    private val minecraft263: Boolean,
+    private val plugin: BukkitBootstrapImpl,
+    private val version: NMSVersion,
     private val folia: Boolean,
 ) : MinimapPlatform {
+    private companion object {
+        val supportedServers = setOf(NMSVersion.V26_R1, NMSVersion.V26_R2, NMSVersion.V26_R3, NMSVersion.V26_R4)
+    }
     @Volatile private var runtime: MinimapRuntime? = null
     private val nmsError: Throwable? by lazy { runCatching { Nms.init() }.exceptionOrNull() }
 
     override fun unsupportedReason(): String? = when {
         folia -> "Folia is not supported"
-        !minecraft263 -> "it requires Paper or Leaf 26.3"
+        version !in supportedServers -> "unsupported minimap server: $version"
         Bukkit.getPluginManager().getPlugin("DongwonMinimap")?.isEnabled == true ->
             "the DongwonMinimap plugin is installed; remove it to use Glyph's built-in minimap"
-        nmsError != null -> "this server build is not supported (Mojang-mapped Paper or Leaf 26.3 expected): $nmsError"
+        nmsError != null -> "this server build is not supported (Mojang-mapped Paper or Leaf 26.x expected): $nmsError"
         else -> null
     }
 
-    private fun onMain(task: () -> Unit) {
-        if (Bukkit.isPrimaryThread()) task()
-        else if (plugin.isEnabled) Bukkit.getScheduler().runTask(plugin, Runnable(task))
+    // Reload completion can be asynchronous. A stop must also invalidate a queued first start.
+    private val requested = AtomicReference<MinimapConfig?>()
+
+    override fun apply(config: MinimapConfig) {
+        if (config.clients.isEmpty()) {
+            stop()
+            plugin.logger.warning("No client overlay includes the minimap shader. Minimap stopped.")
+        } else schedule(config)
     }
 
-    override fun apply(config: MinimapConfig) = onMain {
+    override fun stop() = schedule(null)
+
+    private fun schedule(next: MinimapConfig?) {
+        val previous = requested.getAndSet(next)
+        if (next == null && previous == null && runtime == null) return
+        if (Bukkit.isPrimaryThread()) update()
+        else if (plugin.isEnabled) Bukkit.getScheduler().runTask(plugin, Runnable {
+            if (requested.get() === next) update()
+        })
+    }
+
+    private fun update() {
         val current = runtime
+        val config = requested.get()
+        if (config == null) {
+            runtime = null
+            current?.close("disabled")
+            return
+        }
         // Worker pools and connection handlers are created once per runtime: changing them needs a fresh one.
         val restart = current != null && current.cfg.let {
             it.workerThreads != config.settings.workerThreads || it.workerQueue != config.settings.workerQueue ||
-                it.passengerGuard != config.settings.passengerGuard
+                it.passengerGuard != config.settings.passengerGuard || it.waitForPack != config.settings.waitForPack ||
+                current.config.clients != config.clients
         }
         if (current != null && !restart) {
             current.reconfigure(config)
@@ -61,12 +89,6 @@ class PaperMinimapPlatform(
                 null
             }
         }
-    }
-
-    override fun stop() {
-        val r = runtime ?: return
-        if (Bukkit.isPrimaryThread() || !plugin.isEnabled) { runtime = null; r.close("disabled") }
-        else onMain { if (runtime === r) { runtime = null; r.close("disabled") } }
     }
 
     override val running: Boolean get() = runtime != null
@@ -95,7 +117,7 @@ class PaperMinimapPlatform(
         val (_, s) = session(player) ?: return listOf("${player.name()} has no minimap session.")
         val v = s.view
         return listOf("${s.player.name}: ${s.state} (${s.reason}) enabled=${s.enabled} minimap=${s.definition.name}(${s.definition.index}) " +
-            "packReady=${s.packReady} pending=${s.packsPending.size} respawns=${s.respawns} map=${v.mapId} window=${v.cU},${v.cV} " +
+            "packReady=${s.packs.ready} pending=${s.packs.pendingCount} failed=${s.packs.failedCount} respawns=${s.respawns} map=${v.mapId} window=${v.cU},${v.cV} " +
             "zoom=${v.scaleExp} rotate=${v.rotate} guard=${s.guardRiders.size} vehicle=${s.vehicleId} ids=${s.ids.all.joinToString(",")}") +
             s.history.lines().takeLast(lines.coerceIn(1, 4096)).map { "  $it" }
     }
